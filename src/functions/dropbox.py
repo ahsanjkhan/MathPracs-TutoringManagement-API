@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import datetime, timezone, timedelta
 import boto3
 import dropbox
@@ -13,6 +14,10 @@ logger = logging.getLogger(__name__)
 
 _dropbox_client = None
 _dropbox_credentials = None
+
+ARCHIVE_MONTH_FORMAT = "%Y-%m"
+ARCHIVE_MONTH_PATTERN = re.compile(r"\d{4}-\d{2}")
+LEGACY_ARCHIVE = "legacy"
 
 
 def get_dropbox_credentials() -> dict:
@@ -172,88 +177,81 @@ def extract_student_name_from_path(path: str) -> str | None:
 
 
 def archive_old_files_to_s3(days_old: int = 15) -> dict:
-    """
-    Archive files older than days_old from Dropbox into per-student ZIPs in S3,
-    merging with any existing ZIP for that student, then delete from Dropbox.
-    Returns summary dict with students/files/failed counts.
-    """
     import os
+    import shutil
     import zipfile
     import tempfile
     from collections import defaultdict
+    from botocore.exceptions import ClientError
 
     dbx = get_dropbox_client()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     cutoff = datetime.now(timezone.utc) - timedelta(days=days_old)
     parent_folder = ssm_utils.get_dropbox_parent_folder()
 
-    # List all files in Dropbox
     result = dbx.files_list_folder(parent_folder, recursive=True)
     entries = list(result.entries)
     while result.has_more:
         result = dbx.files_list_folder_continue(result.cursor)
         entries.extend(result.entries)
 
-    # Group old files by student
-    student_files = defaultdict(list)
+    month_files = defaultdict(list)
     for entry in entries:
         if entry.__class__.__name__ != 'FileMetadata':
             continue
-        if entry.server_modified.replace(tzinfo=timezone.utc) >= cutoff:
+        modified = entry.server_modified.replace(tzinfo=timezone.utc)
+        if modified >= cutoff:
             continue
         student_name = extract_student_name_from_path(entry.path_display)
         if student_name:
-            student_files[student_name].append(entry)
+            month_files[(student_name, modified.strftime(ARCHIVE_MONTH_FORMAT))].append(entry)
 
-    archived_students = 0
+    archived_zips = 0
     total_files = 0
     failed = 0
 
-    for student_name, file_entries in student_files.items():
+    for (student_name, month), file_entries in sorted(month_files.items()):
         try:
             with tempfile.TemporaryDirectory() as tmp_dir:
-                collected = {}  # filename -> local path
+                zip_key = get_monthly_archive_key(student_name, month)
 
-                # Pull existing ZIP from S3 and extract its files
-                zip_key = f"zips/{student_name}_archived_files.zip"
-                existing_zip = os.path.join(tmp_dir, "existing.zip")
-                try:
-                    s3.download_file(settings.dropbox_archive_bucket, zip_key, existing_zip)
-                    with zipfile.ZipFile(existing_zip, 'r') as zf:
-                        for name in zf.namelist():
-                            out = os.path.join(tmp_dir, name)
-                            with zf.open(name) as src, open(out, 'wb') as dst:
-                                dst.write(src.read())
-                            collected[name] = out
-                    logger.info(f"Extracted existing ZIP for {student_name}: {len(collected)} files")
-                except Exception:
-                    logger.info(f"No existing ZIP for {student_name}, starting fresh")
-
-                # Download new files from Dropbox (new files overwrite on name clash)
-                for entry in file_entries:
-                    local = os.path.join(tmp_dir, entry.name)
-                    _, response = dbx.files_download(entry.path_display)
-                    with open(local, 'wb') as f:
-                        f.write(response.content)
+                collected = {}
+                for index, entry in enumerate(file_entries):
+                    local = os.path.join(tmp_dir, f"new_{index}")
+                    dbx.files_download_to_file(local, entry.path_display)
                     collected[entry.name] = local
                     logger.info(f"Downloaded from Dropbox: {entry.path_display}")
 
-                # Build new ZIP
-                new_zip = os.path.join(tmp_dir, f"{student_name}_archived_files.zip")
-                with zipfile.ZipFile(new_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
-                    for name, path in collected.items():
-                        zf.write(path, arcname=name)
+                existing_zip = os.path.join(tmp_dir, "existing.zip")
+                try:
+                    s3.download_file(settings.dropbox_archive_bucket, zip_key, existing_zip)
+                except ClientError as e:
+                    if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+                        raise
+                    existing_zip = None
 
-                # Upload to S3 Standard (no retrieval fee — needed for future merges)
+                file_count = len(collected)
+                new_zip = os.path.join(tmp_dir, f"{month}.zip")
+                with zipfile.ZipFile(new_zip, 'w', zipfile.ZIP_DEFLATED) as out_zf:
+                    for name, path in collected.items():
+                        out_zf.write(path, arcname=name)
+                    if existing_zip:
+                        with zipfile.ZipFile(existing_zip, 'r') as old_zf:
+                            for info in old_zf.infolist():
+                                if info.filename in collected:
+                                    continue
+                                with old_zf.open(info) as src, out_zf.open(info.filename, 'w', force_zip64=True) as dst:
+                                    shutil.copyfileobj(src, dst)
+                                file_count += 1
+
                 s3.upload_file(
                     new_zip,
                     settings.dropbox_archive_bucket,
                     zip_key,
-                    ExtraArgs={"Metadata": {"file-count": str(len(collected))}},
+                    ExtraArgs={"Metadata": {"file-count": str(file_count)}},
                 )
-                logger.info(f"Uploaded ZIP for {student_name}: {len(collected)} total files")
+                logger.info(f"Uploaded ZIP for {student_name} ({month}): {file_count} total files")
 
-                # Only delete from Dropbox after successful upload
                 for entry in file_entries:
                     try:
                         dbx.files_delete_v2(entry.path_display)
@@ -261,14 +259,14 @@ def archive_old_files_to_s3(days_old: int = 15) -> dict:
                     except Exception as e:
                         logger.error(f"Failed to delete from Dropbox {entry.path_display}: {e}")
 
-            archived_students += 1
+            archived_zips += 1
             total_files += len(file_entries)
         except Exception as e:
-            logger.error(f"Failed to archive files for {student_name}: {e}")
+            logger.error(f"Failed to archive files for {student_name} ({month}): {e}")
             failed += len(file_entries)
 
-    logger.info(f"Archive complete: {archived_students} students, {total_files} new files, {failed} failed")
-    return {"students": archived_students, "files": total_files, "failed": failed}
+    logger.info(f"Archive complete: {archived_zips} ZIPs, {total_files} new files, {failed} failed")
+    return {"zips": archived_zips, "files": total_files, "failed": failed}
 
 
 def migrate_s3_individual_files_to_zips() -> dict:
@@ -357,19 +355,54 @@ def migrate_s3_individual_files_to_zips() -> dict:
     return {"students": migrated_students, "files": total_files, "failed": failed}
 
 
-def get_archived_files_zip_url(student_name: str, expiry_seconds: int = 3600) -> tuple[str | None, int]:
-    """
-    Return a presigned download URL for a student's pre-built archive ZIP.
-    Returns (presigned_url, file_count) or (None, 0) if no archive exists.
-    """
+def get_monthly_archive_key(student_name: str, month: str) -> str:
+    return f"zips/{student_name}/{month}.zip"
+
+
+def get_legacy_archive_key(student_name: str) -> str:
+    return f"zips/{student_name}_archived_files.zip"
+
+
+def list_archived_zips(student_name: str) -> list[str]:
+    from botocore.exceptions import ClientError
+
     s3 = boto3.client("s3", region_name=settings.aws_region)
-    zip_key = f"zips/{student_name}_archived_files.zip"
+    months = []
+    paginator = s3.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=settings.dropbox_archive_bucket, Prefix=f"zips/{student_name}/"):
+        for obj in page.get("Contents", []):
+            month = obj["Key"].rsplit("/", 1)[-1].removesuffix(".zip")
+            if ARCHIVE_MONTH_PATTERN.fullmatch(month):
+                months.append(month)
+    archives = sorted(months, reverse=True)
 
     try:
-        head = s3.head_object(Bucket=settings.dropbox_archive_bucket, Key=zip_key)
-        file_count = int(head.get("Metadata", {}).get("file-count", "0"))
-    except Exception:
+        s3.head_object(Bucket=settings.dropbox_archive_bucket, Key=get_legacy_archive_key(student_name))
+        archives.append(LEGACY_ARCHIVE)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+            raise
+    return archives
+
+
+def get_archived_zip_url(student_name: str, archive: str, expiry_seconds: int = 3600) -> tuple[str | None, int]:
+    from botocore.exceptions import ClientError
+
+    if archive == LEGACY_ARCHIVE:
+        zip_key = get_legacy_archive_key(student_name)
+    elif ARCHIVE_MONTH_PATTERN.fullmatch(archive or ""):
+        zip_key = get_monthly_archive_key(student_name, archive)
+    else:
         return None, 0
+
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    try:
+        head = s3.head_object(Bucket=settings.dropbox_archive_bucket, Key=zip_key)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+            raise
+        return None, 0
+    file_count = int(head.get("Metadata", {}).get("file-count", "0"))
 
     url = s3.generate_presigned_url(
         "get_object",

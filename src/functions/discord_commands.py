@@ -42,6 +42,8 @@ class _DecimalEncoder(json.JSONEncoder):
         return float(o) if isinstance(o, Decimal) else super().default(o)
 
 CALENDAR_LIST_SYNC_TYPE = "calendarList"
+ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX = "archived_files_select:"
+DISCORD_SELECT_MAX_OPTIONS = 25
 
 # Role names for permission checks
 ROLE_ADMIN = "Admin"
@@ -101,6 +103,7 @@ def send_followup(
     content: str = None,
     embed: dict = None,
     ephemeral: bool = True,
+    components: list = None,
 ) -> bool:
     """Send a follow-up message after a deferred response. Pass content, embed, or both."""
     flags = 64 if ephemeral else 0
@@ -109,6 +112,8 @@ def send_followup(
         payload["content"] = content
     if embed:
         payload["embeds"] = [embed]
+    if components:
+        payload["components"] = components
     try:
         response = httpx.post(
             f"https://discord.com/api/v10/webhooks/{application_id}/{interaction_token}",
@@ -1172,22 +1177,62 @@ def handle_get_archived_files(interaction: dict, application_id: str) -> None:
         return
 
     try:
-        url, file_count = dropbox.get_archived_files_zip_url(student_name)
+        archives = dropbox.list_archived_zips(student_name)
     except Exception as e:
-        logger.error(f"Failed to get archived files ZIP for {student_name}: {e}")
+        logger.error(f"Failed to list archived files for {student_name}: {e}")
         send_followup(application_id, token, content=f"Error retrieving archived files: {str(e)}")
         return
 
-    if not url:
+    if not archives:
         send_followup(application_id, token, content=f"No archived files found for **{student_name}**.")
         return
 
+    if len(archives) > DISCORD_SELECT_MAX_OPTIONS:
+        archives = archives[:DISCORD_SELECT_MAX_OPTIONS - 1] + archives[-1:]
+
+    components = [
+        {
+            "type": 1,
+            "components": [
+                {
+                    "type": 3,
+                    "custom_id": f"{ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX}{student_name}",
+                    "placeholder": "Pick a month",
+                    "options": [{"label": format_archive_label(archive), "value": archive} for archive in archives],
+                }
+            ],
+        }
+    ]
+    send_followup(application_id, token, content=f"**Archived files for {student_name}**: pick a month", components=components)
+
+
+def handle_archived_files_select(interaction: dict) -> dict:
+    data = interaction.get("data", {})
+    student_name = data.get("custom_id", "").removeprefix(ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX)
+    archive = next(iter(data.get("values", [])), None)
+    logger.info(f"handle_archived_files_select: student_name={student_name}, archive={archive}")
+
+    try:
+        url, file_count = dropbox.get_archived_zip_url(student_name, archive)
+    except Exception as e:
+        logger.error(f"Failed to get archived files ZIP for {student_name} ({archive}): {e}")
+        return {"type": 4, "data": {"content": f"Error retrieving archived files: {str(e)}", "flags": 64}}
+
+    if not url:
+        return {"type": 4, "data": {"content": f"No archived files found for **{student_name}**.", "flags": 64}}
+
     content = (
-        f"**Archived files for {student_name}** ({file_count} file{'s' if file_count != 1 else ''})\n"
+        f"**Archived files for {student_name}: {format_archive_label(archive)}** ({file_count} file{'s' if file_count != 1 else ''})\n"
         f"[⬇️ Download all files]({url})\n"
         f"*(link expires in 1 hour)*"
     )
-    send_followup(application_id, token, content=content)
+    return {"type": 4, "data": {"content": content, "flags": 64}}
+
+
+def format_archive_label(archive: str) -> str:
+    if archive == dropbox.LEGACY_ARCHIVE:
+        return "Older files"
+    return datetime.strptime(archive, dropbox.ARCHIVE_MONTH_FORMAT).strftime("%B %Y")
 
 
 # =============================================================================
