@@ -20,6 +20,7 @@ This API automatically syncs with Google Calendar to track tutoring sessions and
 - **Student Management** - Auto-creates docs, Meet links, and Dropbox folders
 - **Discord Slash Commands** - Serverless bot via HTTP interactions (no EC2 needed)
 - **Dropbox Webhooks** - Notifies tutors via Discord when students upload homework
+- **Dropbox Archive** - Every Sunday, moves Dropbox files older than 15 days to S3 as one ZIP per student per month (`zips/<Student>/<YYYY-MM>.zip`); ZIPs from before monthly archiving stay at `zips/<Student>_archived_files.zip`
 - **Session Feedback** - AI-powered feedback summaries via Groq
 - **AWS Lambda Ready** - Runs serverless via Mangum adapter
 - **EventBridge Polling** - Syncs every 3 minutes automatically
@@ -99,6 +100,7 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 |---------|-------------|
 | `/sessions` | View scheduled sessions for next 24 hours |
 | `/links_student <name>` | Get meeting, homework folder, and upload links for a student |
+| `/get_archived_files <name>` | Pick a month from a dropdown to download a student's archived files |
 | `/refresh_commands` | Update pinned onboarding message |
 
 ### Admin Commands

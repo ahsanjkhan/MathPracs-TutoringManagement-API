@@ -137,11 +137,13 @@ async def discord_interactions(request: Request):
 
     # Handle button clicks
     if interaction_type == MESSAGE_COMPONENT:
-        custom_id = interaction.get("data", {}).get("custom_id")
+        custom_id = interaction.get("data", {}).get("custom_id", "")
         logger.info(f"Button click: {custom_id}")
 
         if custom_id == "feedback_button":
             return discord_commands.handle_feedback_button(interaction)
+        elif custom_id.startswith(discord_commands.ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX):
+            return discord_commands.handle_archived_files_select(interaction)
         else:
             return {
                 "type": 4,
