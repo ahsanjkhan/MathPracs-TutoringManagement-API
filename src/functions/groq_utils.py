@@ -38,7 +38,7 @@ Student name: {student_name}
 
 Tutor's note: "{raw_feedback}"
 
-Write the summary in third person, referring to the student by name."""
+Write the summary in third person, referring to the student by name. Do not use gendered pronouns (he/she) unless the tutor's note uses them; repeat the name or rephrase instead."""
 
     try:
         response = httpx.post(
@@ -48,7 +48,7 @@ Write the summary in third person, referring to the student by name."""
                 "Content-Type": "application/json"
             },
             json={
-                "model": "llama-3.1-8b-instant",
+                "model": "qwen/qwen3.8-27b",
                 "messages": [
                     {"role": "system", "content": "You are a helpful assistant that writes professional tutoring session summaries for parents."},
                     {"role": "user", "content": prompt}
