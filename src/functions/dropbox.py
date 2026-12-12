@@ -215,34 +215,38 @@ def archive_old_files_to_s3(days_old: int = 15) -> dict:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 zip_key = get_monthly_archive_key(student_name, month)
 
+                existing_zip = os.path.join(tmp_dir, "existing.zip")
+                existing_names = set()
+                try:
+                    s3.download_file(settings.dropbox_archive_bucket, zip_key, existing_zip)
+                    with zipfile.ZipFile(existing_zip, 'r') as old_zf:
+                        existing_names = set(old_zf.namelist())
+                except ClientError as e:
+                    if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+                        raise
+
                 collected = {}
                 for index, entry in enumerate(file_entries):
                     local = os.path.join(tmp_dir, f"new_{index}")
                     dbx.files_download_to_file(local, entry.path_display)
-                    collected[entry.name] = local
+                    name, counter = entry.name, 1
+                    while name in existing_names or name in collected:
+                        stem, ext = os.path.splitext(entry.name)
+                        name = f"{stem} ({counter}){ext}"
+                        counter += 1
+                    collected[name] = local
                     logger.info(f"Downloaded from Dropbox: {entry.path_display}")
 
-                existing_zip = os.path.join(tmp_dir, "existing.zip")
-                try:
-                    s3.download_file(settings.dropbox_archive_bucket, zip_key, existing_zip)
-                except ClientError as e:
-                    if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
-                        raise
-                    existing_zip = None
-
-                file_count = len(collected)
+                file_count = len(existing_names) + len(collected)
                 new_zip = os.path.join(tmp_dir, f"{month}.zip")
                 with zipfile.ZipFile(new_zip, 'w', zipfile.ZIP_DEFLATED) as out_zf:
-                    for name, path in collected.items():
-                        out_zf.write(path, arcname=name)
-                    if existing_zip:
+                    if existing_names:
                         with zipfile.ZipFile(existing_zip, 'r') as old_zf:
                             for info in old_zf.infolist():
-                                if info.filename in collected:
-                                    continue
                                 with old_zf.open(info) as src, out_zf.open(info.filename, 'w', force_zip64=True) as dst:
                                     shutil.copyfileobj(src, dst)
-                                file_count += 1
+                    for name, path in collected.items():
+                        out_zf.write(path, arcname=name)
 
                 s3.upload_file(
                     new_zip,
