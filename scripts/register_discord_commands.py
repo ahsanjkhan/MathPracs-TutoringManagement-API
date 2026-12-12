@@ -192,6 +192,11 @@ COMMANDS = [
         **ADMIN_ONLY,
     },
     {
+        "name": "business_balance",
+        "description": "Show what Ahsan and Muaz owe each other",
+        **ADMIN_ONLY,
+    },
+    {
         "name": "profit_muaz",
         "description": "Profit report for Muaz for the current month",
         **ADMIN_ONLY,

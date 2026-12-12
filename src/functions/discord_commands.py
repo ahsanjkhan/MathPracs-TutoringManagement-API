@@ -658,6 +658,7 @@ def handle_help(interaction: dict) -> dict:
         ("record_payment",       "Record a payment transaction for a student"),
         ("record_tutor_payment_sent",       "Record a payment sent to a tutor"),
         ("record_partner_payment_received", "Record a payment received from your business partner"),
+        ("business_balance",     "Show what Ahsan and Muaz owe each other"),
         ("earnings_all_tutors",  "View total earnings across all tutors for the current month"),
         ("hours_tutored_chart",  "Bar chart of total hours tutored per month"),
         ("profit_muaz",          "Profit report for Muaz's students (revenue minus tutor cost)"),
@@ -1148,6 +1149,15 @@ def handle_record_partner_payment_received(interaction: dict) -> dict:
 
     except Exception as e:
         return {"type": 4, "data": {"content": f"Error recording partner payment: {str(e)}", "flags": 64}}
+
+
+def handle_business_balance(interaction: dict) -> dict:
+    try:
+        outstanding_summary = business_functions.get_net_outstanding_summary()
+        return {"type": 4, "data": {"content": f"Total outstanding: **{outstanding_summary}**", "flags": 64}}
+
+    except Exception as e:
+        return {"type": 4, "data": {"content": f"Error getting business balance: {str(e)}", "flags": 64}}
 
 
 def handle_get_archived_files(interaction: dict, application_id: str) -> None:
