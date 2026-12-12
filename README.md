@@ -115,6 +115,7 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 | `/hours_tutored_chart` | Bar chart of total hours tutored per month |
 | `/record_tutor_payment_sent <tutor_name> <amount> <action_by>` | Record a payment sent to a tutor (DEBIT in TutorTransactions, raises the tutor's balance) |
 | `/record_partner_payment_received <amount> <action_by>` | Record a payment received from the business partner (CREDIT in BusinessInternalDebts) |
+| `/business_balance` | Show what Ahsan and Muaz owe each other (BusinessInternalDebts) |
 | `/help` | Show all commands and descriptions |
 
 ### Session Feedback
