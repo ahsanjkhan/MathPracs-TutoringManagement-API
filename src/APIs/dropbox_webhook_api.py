@@ -5,15 +5,20 @@ When a student uploads a file to their Dropbox folder, notifies the tutor via Di
 import hashlib
 import hmac
 import logging
+from datetime import datetime, timezone
 from fastapi import APIRouter, Request, Response, HTTPException
 
 from src.config import get_settings
 from src.functions.metrics import emit_metric
 from src.functions import dropbox, discord_utils, tutor_functions, session_functions
+from src.functions.google_docs import extract_student_name
+from src.models.tutor_v2_model import TutorStatus
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/dropbox", tags=["Dropbox Webhook"])
 settings = get_settings()
+
+HOMEWORK_NOTIFY_SESSIONS_PER_SIDE = 3
 
 
 @router.get("/webhook")
@@ -91,17 +96,23 @@ async def dropbox_webhook_notification(request: Request):
     return {"status": "ok"}
 
 
-def find_tutor_for_student(student_name: str):
-    """
-    Find the current tutor for a student by looking at their most recent session.
-    Tutors can change over time so we don't store tutor_id on the student record.
-    """
-    all_sessions = session_functions.get_all_sessions()
-    student_sessions = [s for s in all_sessions if student_name.lower() in s.summary.lower()]
-    if not student_sessions:
-        return None
-    most_recent = max(student_sessions, key=lambda s: s.start)
-    return tutor_functions.get_tutor(most_recent.tutor_id)
+def find_tutors_for_student(student_name: str) -> list:
+    now = datetime.now(timezone.utc)
+    sessions = [s for s in session_functions.get_all_sessions() if extract_student_name(s.summary) == student_name]
+
+    def session_start(s):
+        return s.utc_start or session_functions.to_utc(s.start)
+
+    past = sorted((s for s in sessions if session_start(s) < now), key=session_start, reverse=True)
+    upcoming = sorted((s for s in sessions if session_start(s) >= now), key=session_start)
+    recent = past[:HOMEWORK_NOTIFY_SESSIONS_PER_SIDE] + upcoming[:HOMEWORK_NOTIFY_SESSIONS_PER_SIDE]
+
+    tutors = []
+    for tutor_id in dict.fromkeys(s.tutor_id for s in recent):
+        tutor = tutor_functions.get_tutor(tutor_id)
+        if tutor and tutor.status == TutorStatus.ACTIVE:
+            tutors.append(tutor)
+    return tutors
 
 
 def process_dropbox_changes():
@@ -131,28 +142,28 @@ def process_dropbox_changes():
             if not student_name:
                 continue
 
-            # Find current tutor via most recent session
-            tutor = find_tutor_for_student(student_name)
-            if not tutor:
-                logger.error(f"No tutor found for student: {student_name}")
+            tutors = find_tutors_for_student(student_name)
+            if not tutors:
+                logger.error(f"No active tutors in the last or next {HOMEWORK_NOTIFY_SESSIONS_PER_SIDE} sessions for student: {student_name}")
                 emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
                 continue
 
-            if not tutor.dropbox_discord_channel_id:
-                logger.error(f"Tutor {tutor.display_name} has no Dropbox Discord channel for student: {student_name}")
-                emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
-                continue
+            for tutor in tutors:
+                if not tutor.dropbox_discord_channel_id:
+                    logger.error(f"Tutor {tutor.display_name} has no Dropbox Discord channel for student: {student_name}")
+                    emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
+                    continue
 
-            # Send notification
-            notified = discord_utils.notify_homework_upload(
-                student_name=student_name,
-                file_name=name,
-                tutor_discord_channel_id=tutor.dropbox_discord_channel_id
-            )
-            if notified:
-                logger.info(f"Notified tutor {tutor.display_name} about upload: {student_name} - {name}")
-            else:
-                emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
+                notified = discord_utils.notify_homework_upload(
+                    student_name=student_name,
+                    file_name=name,
+                    tutor_discord_channel_id=tutor.dropbox_discord_channel_id
+                )
+                if notified:
+                    logger.info(f"Notified tutor {tutor.display_name} about upload: {student_name} - {name}")
+                else:
+                    logger.error(f"Failed to notify tutor {tutor.display_name} about upload: {student_name} - {name}")
+                    emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
 
     except Exception as e:
         logger.error(f"Error processing Dropbox changes: {e}")
