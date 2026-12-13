@@ -365,6 +365,12 @@ def get_archived_zip_url(student_name: str, archive: str, expiry_seconds: int = 
     return url, file_count
 
 
+def save_latest_dropbox_cursor(dbx, parent_folder: str) -> None:
+    from src.functions import dynamodb
+    cursor = dbx.files_list_folder_get_latest_cursor(parent_folder, recursive=True).cursor
+    dynamodb.put_item(settings.calendar_sync_table, {"syncType": "dropboxCursor", "cursor": cursor})
+
+
 def get_recent_changes() -> list[dict]:
     """
     Get recent file changes from Dropbox.
@@ -379,16 +385,16 @@ def get_recent_changes() -> list[dict]:
     cursor_item = dynamodb.get_item(settings.calendar_sync_table, CURSOR_KEY)
     cursor = cursor_item.get("cursor") if cursor_item else None
 
-    try:
-        dbx = get_dropbox_client()
-        parent_folder = ssm_utils.get_dropbox_parent_folder()
+    dbx = get_dropbox_client()
+    parent_folder = ssm_utils.get_dropbox_parent_folder()
 
-        if cursor:
-            # Get changes since last cursor
-            result = dbx.files_list_folder_continue(cursor)
-        else:
-            # First time - get current state and save cursor
-            result = dbx.files_list_folder(parent_folder, recursive=True)
+    if not cursor:
+        save_latest_dropbox_cursor(dbx, parent_folder)
+        logger.info("No Dropbox cursor stored; saved the latest cursor without notifying existing files")
+        return []
+
+    try:
+        result = dbx.files_list_folder_continue(cursor)
 
         # Collect all entries
         entries = []
@@ -423,8 +429,9 @@ def get_recent_changes() -> list[dict]:
     except ApiError as e:
         # If cursor is invalid, reset and start fresh
         if "reset" in str(e).lower() or "expired" in str(e).lower():
-            logger.warning("Dropbox cursor expired, resetting...")
-            dynamodb.delete_item(settings.calendar_sync_table, CURSOR_KEY)
+            save_latest_dropbox_cursor(dbx, parent_folder)
+            logger.error("Dropbox cursor was reset; saved the latest cursor, uploads since the last webhook were not notified")
+            emit_metric("DropboxWebhook", "ProcessChangesFailed")
             return []
         logger.error(f"Failed to get Dropbox changes: {e}")
         emit_metric("DropboxWebhook", "ProcessChangesFailed")
