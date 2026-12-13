@@ -10,6 +10,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
+logging.getLogger("src").setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
 
 logging.getLogger("dropbox").setLevel(logging.WARNING)
