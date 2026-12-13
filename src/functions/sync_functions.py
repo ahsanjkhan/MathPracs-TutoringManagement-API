@@ -333,7 +333,10 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                         if existing_student:
                             # Student exists - attach their doc to this event if not already attached
                             doc_id = existing_student.get("docId")
-                            if doc_id:
+                            if not doc_id:
+                                logger.error(f"Student {student_name} has no docId, cannot attach doc to {s.summary}")
+                                emit_metric("Sync", "StudentDocMissing")
+                            elif not google_calendar.has_doc_attached(event, doc_id):
                                 doc_title = f"{student_name} MathPracs"
                                 try:
                                     attached = google_calendar.attach_doc_to_event(
@@ -344,9 +347,6 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                 except Exception as attach_err:
                                     logger.error(f"Could not attach doc to {s.summary}: {attach_err}")
                                     emit_metric("Sync", "DocAttachFailed")
-                            else:
-                                logger.error(f"Student {student_name} has no docId, cannot attach doc to {s.summary}")
-                                emit_metric("Sync", "StudentDocMissing")
                             _verified_students.add(student_name)
                         elif student_name not in _verified_students:
                             logger.info(f"Creating student doc for: {student_name}")
@@ -412,6 +412,7 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                         # Only attach to tutoring events for this student
                                         if (evt_id and
                                             evt.get("status") != "cancelled" and
+                                            not google_calendar.has_doc_attached(evt, doc["id"]) and
                                             re.search(settings.session_keyword, evt_summary, flags=re.IGNORECASE) and
                                             student_name.lower() in evt_summary.lower()):
                                             try:

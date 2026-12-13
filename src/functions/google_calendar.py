@@ -114,6 +114,13 @@ def list_events(calendar_id: str, sync_token: Optional[str] = None, time_min: Op
     return events, new_sync_token
 
 
+def has_doc_attached(event: dict, doc_id: str) -> bool:
+    return any(
+        attachment.get("mimeType") == "application/vnd.google-apps.document" and attachment.get("fileId") == doc_id
+        for attachment in event.get("attachments", [])
+    )
+
+
 @retry_on_error()
 def attach_doc_to_event(calendar_id: str, event_id: str, doc_id: str, doc_title: str) -> bool:
     """
@@ -132,11 +139,8 @@ def attach_doc_to_event(calendar_id: str, event_id: str, doc_id: str, doc_title:
 
         existing_attachments = event.get("attachments", [])
 
-        # Check if the correct doc is already attached
-        for attachment in existing_attachments:
-            if (attachment.get("mimeType") == "application/vnd.google-apps.document"
-                    and attachment.get("fileId") == doc_id):
-                return False  # Correct doc already attached, skip
+        if has_doc_attached(event, doc_id):
+            return False
 
         # Remove any existing Google Doc attachments (manual or wrong doc)
         filtered = [a for a in existing_attachments if a.get("mimeType") != "application/vnd.google-apps.document"]
