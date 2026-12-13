@@ -1,10 +1,8 @@
 import logging
-import sys
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from mangum import Mangum
 from src.APIs import sync_api, discord_api, dropbox_webhook_api
-from src.auth import get_current_user, get_auth_config
 from src.functions import sync_functions, discord_commands, dropbox
 
 logging.basicConfig(
@@ -133,20 +131,11 @@ async def lifespan(app: FastAPI):
     logger.info("FastAPI shutting down...")
 
 
-auth_config = get_auth_config()
-
 app = FastAPI(
     title="Tutoring API",
     version="2.0.0",
     description="Serverless Tutoring Management API with Google Calendar Integration",
     lifespan=lifespan,
-    swagger_ui_oauth2_redirect_url="/docs/oauth2-redirect",
-    swagger_ui_init_oauth={
-        "clientId": auth_config["oauth_web_client_id"],
-        "clientSecret": auth_config["oauth_web_client_secret"],
-        "scopes": "openid email profile",
-        "usePkceWithAuthorizationCodeGrant": True,
-    },
 )
 
 

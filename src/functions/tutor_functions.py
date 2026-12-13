@@ -54,14 +54,6 @@ def get_tutor_by_name(name: str) -> Optional[TutorV2]:
     return None
 
 
-def resolve_tutor(identifier: str) -> Optional[TutorV2]:
-    """Resolve tutor by ID or name. Tries ID first, then name lookup."""
-    tutor = get_tutor(identifier)
-    if tutor:
-        return tutor
-    return get_tutor_by_name(identifier)
-
-
 def get_tutor_by_calendar_id(calendar_id: str) -> Optional[TutorV2]:
     """Find a tutor by their Google Calendar ID using GSI."""
     items = dynamodb.query_by_gsi(
