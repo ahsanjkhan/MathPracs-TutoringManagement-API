@@ -83,15 +83,3 @@ class SessionUpdate(BaseModel):
     timezone: Optional[str] = None
     status: Optional[SessionStatus] = None
     student_info: Optional[str] = None
-
-
-class SessionResponse(BaseModel):
-    tutor_id: str
-    session_id: str
-    summary: str
-    start: datetime
-    end: datetime
-    status: SessionStatus
-    student_info: Optional[str]
-    created_at: datetime
-    updated_at: datetime

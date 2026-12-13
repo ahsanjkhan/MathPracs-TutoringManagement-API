@@ -61,8 +61,7 @@ src/
 │   ├── dropbox.py          # Dropbox API
 │   ├── dynamodb.py         # DynamoDB operations
 │   ├── ssm_utils.py        # SSM Parameter Store utilities
-│   ├── utils.py            # General utilities
-│   └── webhook_handlers.py # Webhook processing
+│   └── utils.py            # General utilities
 ├── models/
 │   ├── tutor_v2_model.py       # Tutor data models
 │   ├── session_model.py        # Session data models
@@ -99,26 +98,28 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 ### Tutor Commands
 | Command | Description |
 |---------|-------------|
-| `/sessions` | View scheduled sessions for next 24 hours |
-| `/links_student <name>` | Get meeting, homework folder, and upload links for a student |
-| `/get_archived_files <name>` | Pick a month from a dropdown to download a student's archived files |
+| `/my_sessions` | View your scheduled sessions for the next 24 hours |
+| `/my_earnings` | View your earnings for the current month |
+| `/student_links <name>` | Get meeting, homework folder, and upload links for a student |
+| `/get_archived_files <student_name>` | Pick a month from a dropdown to download a student's archived files |
 | `/refresh_commands` | Update pinned onboarding message |
 
 ### Admin Commands
 | Command | Description |
 |---------|-------------|
 | `/ping_bot` | Test if bot is connected |
-| `/active_tutors` | List all active tutors |
-| `/manual_sync` | Trigger calendar + event sync |
-| `/get_tutor <name>` | View tutor details |
-| `/get_student <name>` | View student details |
-| `/update_tutor <name>` | Update tutor via modal |
-| `/update_student <name>` | Update student via modal |
-| `/tutor_monthly_payments` | View total earnings across all tutors for the current month |
+| `/get_tutor <tutor_name>` | View tutor details |
+| `/get_student <student_name>` | View student details |
+| `/update_tutor <tutor_name>` | Update tutor via modal |
+| `/update_student <student_name>` | Update student via modal |
+| `/earnings_all_tutors` | View total earnings across all tutors for the current month |
 | `/hours_tutored_chart` | Bar chart of total hours tutored per month |
+| `/record_payment <student_name> <amount> <action_by>` | Record a payment received from a student |
 | `/record_tutor_payment_sent <tutor_name> <amount> <action_by>` | Record a payment sent to a tutor (DEBIT in TutorTransactions, raises the tutor's balance) |
 | `/record_partner_payment_received <amount> <action_by>` | Record a payment received from the business partner (CREDIT in BusinessInternalDebts) |
 | `/business_balance` | Show what Ahsan and Muaz owe each other (BusinessInternalDebts) |
+| `/profit_muaz` | Profit report for Muaz for the current month |
+| `/profit_ahsan` | Profit report for Ahsan for the current month |
 | `/help` | Show all commands and descriptions |
 
 ### Session Feedback

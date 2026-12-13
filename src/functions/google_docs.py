@@ -30,13 +30,6 @@ def extract_student_name(summary: str) -> Optional[str]:
     return None
 
 
-def extract_tutor_folder_name(display_name: str) -> str:
-    """Extract folder name from tutor display name. E.g., 'Shabbar Tutoring Schedule' -> 'Tutor_Shabbar'"""
-    name = re.sub(r"\s*[Tt]utoring.*$", "", display_name).strip()
-    first_name = name.split()[0] if name else display_name.split()[0]
-    return f"Tutor_{first_name}"
-
-
 @retry_on_error()
 def create_folder(folder_name: str, parent_id: str) -> Optional[str]:
     """Create a folder. Returns folder ID or None."""
@@ -66,31 +59,6 @@ def create_doc(doc_name: str, parent_folder_id: str) -> Optional[dict]:
         return {"id": doc.get("id"), "url": doc.get("webViewLink")}
     except Exception as e:
         logger.error(f"Failed to create doc: {e}")
-        raise
-
-
-@retry_on_error()
-def get_doc(doc_id: str) -> Optional[dict]:
-    """Get a Google Doc by ID. Returns {id, name, url} or None."""
-    try:
-        service = get_drive_service()
-        doc = service.files().get(fileId=doc_id, fields="id, name, webViewLink").execute()
-        return {"id": doc.get("id"), "name": doc.get("name"), "url": doc.get("webViewLink")}
-    except Exception as e:
-        logger.error(f"Failed to get doc: {e}")
-        raise
-
-
-@retry_on_error()
-def delete_doc(doc_id: str) -> bool:
-    """Delete a Google Doc. Returns True if successful."""
-    try:
-        service = get_drive_service()
-        service.files().delete(fileId=doc_id).execute()
-        logger.info(f"Deleted doc {doc_id}")
-        return True
-    except Exception as e:
-        logger.error(f"Failed to delete doc: {e}")
         raise
 
 

@@ -2,8 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from src.config import get_settings
-from src.functions import dynamodb, session_functions, discord_utils
-from src.functions.google_docs import extract_student_name
+from src.functions import dynamodb, discord_utils
 from src.models.student_v2_model import StudentV2, StudentMetadataV2, StudentMetadataV2Update
 
 settings = get_settings()
@@ -15,33 +14,10 @@ def normalize_student_name(name: str) -> str:
     return name.strip()
 
 
-def get_all_students() -> list[StudentV2]:
-    """Get all students from StudentsV2."""
-    items = dynamodb.scan_table(settings.students_table)
-    return [StudentV2.from_dynamodb(item) for item in items]
-
-
 def get_all_student_metadata() -> list[StudentMetadataV2]:
     """Get all student metadata from StudentsMetadataV2."""
     items = dynamodb.scan_table(settings.students_metadata_table)
     return [StudentMetadataV2.from_dynamodb(item) for item in items]
-
-
-def get_students_by_tutor(tutor_id: str) -> list[StudentV2]:
-    """Get all students associated with a specific tutor via their sessions."""
-    sessions = session_functions.get_sessions_by_tutor(tutor_id)
-    student_names = set()
-    for s in sessions:
-        name = extract_student_name(s.summary)
-        if name:
-            student_names.add(normalize_student_name(name))
-
-    students = []
-    for name in student_names:
-        student = get_student(name)
-        if student:
-            students.append(student)
-    return students
 
 
 def get_student(student_name: str) -> Optional[StudentV2]:

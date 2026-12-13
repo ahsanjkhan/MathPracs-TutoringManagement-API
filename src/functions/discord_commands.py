@@ -18,7 +18,6 @@ from src.functions import (
     tutor_functions,
     session_functions,
     student_functions,
-    sync_functions,
     dynamodb,
     discord_utils,
     groq_utils,
@@ -45,29 +44,6 @@ CALENDAR_LIST_SYNC_TYPE = "calendarList"
 ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX = "archived_files_select:"
 DISCORD_SELECT_MAX_OPTIONS = 25
 
-# Role names for permission checks
-ROLE_ADMIN = "Admin"
-ROLE_CHANNEL_ADMIN = "Channel Admin"
-ROLE_TUTOR = "Tutor"
-
-
-def has_role(member_roles: list, role_name: str) -> bool:
-    """Check if user has a specific role by name."""
-    return any(role.get("name") == role_name for role in member_roles)
-
-
-def is_tutor_or_above(member_roles: list) -> bool:
-    """Check if user has Tutor, Channel Admin, or Admin role."""
-    return (
-        has_role(member_roles, ROLE_TUTOR)
-        or has_role(member_roles, ROLE_CHANNEL_ADMIN)
-        or has_role(member_roles, ROLE_ADMIN)
-    )
-
-
-def is_admin(member_roles: list) -> bool:
-    """Check if user has Admin role."""
-    return has_role(member_roles, ROLE_ADMIN)
 
 
 def get_last_sync_ago() -> str:
@@ -711,44 +687,6 @@ def handle_refresh_commands(interaction: dict) -> dict:
         return {"type": 4, "data": {"content": "Pinned commands message updated!", "flags": 64}}
     else:
         return {"type": 4, "data": {"content": "Failed to update the pinned message.", "flags": 64}}
-
-
-def handle_manual_sync(interaction: dict, application_id: str) -> dict:
-    """Handle /manual_sync command - requires admin role."""
-    interaction_token = interaction.get("token")
-
-    # Return deferred response first
-    # Note: In a real implementation, we'd use background tasks
-    # For Lambda, we process synchronously but quickly
-
-    try:
-        cal_result = sync_functions.sync_calendar_list()
-        events_result = sync_functions.sync_events_list("ALL")
-
-        content = (
-            f"**Sync completed!**\n"
-            f"Calendars: {cal_result['created']} created, {cal_result['updated']} updated, {cal_result['deactivated']} deactivated\n"
-            f"Events: {events_result['created']} created, {events_result['updated']} updated, {events_result['deleted']} deleted, {events_result['docs_created']} docs created"
-        )
-    except Exception as e:
-        content = f"Sync failed: {str(e)}"
-
-    return {"type": 4, "data": {"content": content, "flags": 64}}
-
-
-def handle_active_tutors(interaction: dict) -> dict:
-    """Handle /active_tutors command."""
-    tutors = tutor_functions.get_all_tutors(status_filter=TutorStatus.ACTIVE)
-
-    if not tutors:
-        return {"type": 4, "data": {"content": "No active tutors found.", "flags": 64}}
-
-    lines = ["**Active Tutors:**\n"]
-    for t in tutors:
-        channel_status = "linked" if t.discord_channel_id else "no channel"
-        lines.append(f"- **{t.display_name}** ({channel_status})")
-
-    return {"type": 4, "data": {"content": "\n".join(lines), "flags": 64}}
 
 
 def handle_get_tutor(interaction: dict) -> dict:

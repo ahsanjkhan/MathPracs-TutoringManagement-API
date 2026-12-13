@@ -6,11 +6,10 @@ from typing import Optional
 import re
 
 from src.config import get_settings
-from src.config import SESSION_CUTOFF_DATE
 from src.functions import dynamodb, google_calendar, google_docs, google_meet, tutor_functions, session_functions, dropbox, ssm_utils
 from src.functions import discord_utils  # COMMENT LINE 10 to enable Discord channel creation
-from src.models.tutor_v2_model import TutorV2Update, TutorStatus, TutorMetadataV2Update, TutorMetadataV2UpdateNameOnly
-from src.models.session_model import SessionUpdate, SessionStatus
+from src.models.tutor_v2_model import TutorV2Update, TutorStatus, TutorMetadataV2UpdateNameOnly
+from src.models.session_model import SessionStatus
 from src.models.calendar_state_model import CalendarListState
 from src.models.student_v2_model import StudentV2, StudentMetadataV2
 
