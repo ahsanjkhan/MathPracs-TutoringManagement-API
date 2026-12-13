@@ -1379,6 +1379,9 @@ def handle_feedback_modal_submit(interaction: dict) -> dict:
 
         if channel_id and message_id:
             _update_feedback_message_to_completed(channel_id, message_id, student_name, session_time)
+        else:
+            logger.error(f"Feedback posted for {student_name} but the interaction has no original message, so its button was not cleared")
+            emit_metric("SessionFeedback", "CompletionUpdateFailed")
 
         return {"type": 4, "data": {"content": "Feedback submitted successfully!", "flags": 64}}
     else:
@@ -1392,6 +1395,8 @@ def _update_feedback_message_to_completed(channel_id: str, message_id: str, stud
     bot_token = creds.get("bot_token")
 
     if not bot_token:
+        logger.error("Discord bot_token not configured, feedback button not cleared")
+        emit_metric("SessionFeedback", "CompletionUpdateFailed")
         return
 
     # Updated embed showing completion
@@ -1406,7 +1411,7 @@ def _update_feedback_message_to_completed(channel_id: str, message_id: str, stud
     }
 
     try:
-        httpx.patch(
+        response = httpx.patch(
             f"https://discord.com/api/v10/channels/{channel_id}/messages/{message_id}",
             headers={
                 "Authorization": f"Bot {bot_token}",
@@ -1415,5 +1420,9 @@ def _update_feedback_message_to_completed(channel_id: str, message_id: str, stud
             json={"embeds": [embed], "components": []},  # Remove button
             timeout=30.0
         )
+        if response.status_code != 200:
+            logger.error(f"Failed to update feedback message {message_id}: {response.status_code} - {response.text}")
+            emit_metric("SessionFeedback", "CompletionUpdateFailed")
     except Exception as e:
-        logger.warning(f"Failed to update feedback message: {e}")
+        logger.error(f"Failed to update feedback message {message_id}: {e}")
+        emit_metric("SessionFeedback", "CompletionUpdateFailed")
