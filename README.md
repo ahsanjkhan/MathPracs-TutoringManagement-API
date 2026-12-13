@@ -70,7 +70,8 @@ src/
 │   ├── business_internal_debt_model.py # Business partner debt models
 │   └── calendar_state_model.py # Sync state model
 └── scripts/
-    └── register_discord_commands.py  # Discord command registration
+    ├── register_discord_commands.py  # Discord command registration
+    └── get_google_refresh_token.py   # Google refresh token for first-time setup
 ```
 
 ## API Endpoints
@@ -142,50 +143,7 @@ pip install -r requirements-local.txt
 
 ### 2. AWS Secrets Manager
 
-Secrets are created by the CDK stack. Update them with your API credentials:
-
-**Google Credentials** (`tutoring-api/google-credentials-cdk`):
-```json
-{
-  "type": "service_account",
-  "project_id": "...",
-  "private_key": "...",
-  "client_email": "...",
-  "oauth_web_client_id": "...",
-  "oauth_web_client_secret": "...",
-  "allowed_emails": ["<email>"]
-}
-```
-
-**Dropbox Credentials** (`tutoring-api/dropbox-credentials-cdk`):
-```json
-{
-  "app_key": "...",
-  "app_secret": "...",
-  "refresh_token": "..."
-}
-```
-
-**Discord Credentials** (`tutoring-api/discord-credentials-cdk`):
-```json
-{
-  "bot_token": "...",
-  "application_id": "...",
-  "public_key": "...",
-  "guild_id": "...",
-  "bot_id": "...",
-  "session_feedback_channel_id": "...",
-  "muaz_student_payment_channel_id": "...",
-  "ahsan_student_payment_channel_id": "..."
-}
-```
-
-**Groq Credentials** (`tutoring-api/groq-credentials-cdk`):
-```json
-{
-  "api_key": "..."
-}
-```
+Secrets are created by the CDK stack. Their required keys, and the Discord channels and categories whose IDs go into them, are documented in one place: [MathPracs-TutoringManagement-CDK → First-Time Setup](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK#first-time-setup-new-aws-account) (see **Post-Deploy: Populate Secrets** and **Out-of-Code Setup**).
 
 ### 3. DynamoDB Tables
 

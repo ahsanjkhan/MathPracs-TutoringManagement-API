@@ -20,10 +20,14 @@ def get_auth_config():
         secrets_client = boto3.client("secretsmanager", region_name=settings.aws_region)
         response = secrets_client.get_secret_value(SecretId=settings.google_credentials_secret_name)
         creds = json.loads(response["SecretString"])
+        allowed_emails = creds.get("allowed_emails", [])
+        if not isinstance(allowed_emails, list):
+            logger.error("allowed_emails is not a JSON list; denying all emails")
+            allowed_emails = []
         _auth_config = {
             "oauth_web_client_id": creds.get("oauth_web_client_id", ""),
             "oauth_web_client_secret": creds.get("oauth_web_client_secret", ""),
-            "allowed_emails": creds.get("allowed_emails", []),
+            "allowed_emails": frozenset(allowed_emails),
         }
     return _auth_config
 
@@ -66,8 +70,7 @@ def verify_google_token(token: str = Depends(oauth2_scheme)) -> dict:
         email = user_info.get("email", "")
 
         # Check if email is in allowed list
-        allowed_emails = auth_config["allowed_emails"]
-        if allowed_emails and email not in allowed_emails:
+        if email not in auth_config["allowed_emails"]:
             logger.warning(f"Unauthorized email attempted access: {email}")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
