@@ -19,7 +19,7 @@ This API automatically syncs with Google Calendar to track tutoring sessions and
 - **Google Calendar Integration** - Auto-discovers tutors and syncs sessions
 - **Student Management** - Auto-creates docs, Meet links, and Dropbox folders
 - **Discord Slash Commands** - Serverless bot via HTTP interactions (no EC2 needed)
-- **Dropbox Webhooks** - Notifies tutors via Discord when students upload homework
+- **Dropbox Webhooks** - When a student uploads homework, notifies every active tutor from the student's last 3 and next 3 sessions in their Dropbox Discord channel
 - **Dropbox Archive** - Every Sunday, moves Dropbox files older than 15 days to S3 as one ZIP per student per month (`zips/<Student>/<YYYY-MM>.zip`); ZIPs from before monthly archiving stay at `zips/<Student>_archived_files.zip`
 - **Session Feedback** - AI-powered feedback summaries via Groq
 - **AWS Lambda Ready** - Runs serverless via Mangum adapter
