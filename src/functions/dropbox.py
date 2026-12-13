@@ -6,6 +6,7 @@ import boto3
 import dropbox
 from dropbox.exceptions import ApiError
 from src.config import get_settings
+from src.functions.metrics import emit_metric
 from src.functions.utils import retry_on_error
 from src.functions import ssm_utils
 
@@ -208,11 +209,13 @@ def archive_old_files_to_s3(days_old: int = 15) -> dict:
                         logger.info(f"Deleted from Dropbox: {entry.path_display}")
                     except Exception as e:
                         logger.error(f"Failed to delete from Dropbox {entry.path_display}: {e}")
+                        emit_metric("DropboxArchive", "DropboxDeleteFailed")
 
             archived_zips += 1
             total_files += len(file_entries)
         except Exception as e:
             logger.error(f"Failed to archive files for {student_name} ({month}): {e}")
+            emit_metric("DropboxArchive", "MonthFailed")
             failed += len(file_entries)
 
     logger.info(f"Archive complete: {archived_zips} ZIPs, {total_files} new files, {failed} failed")
@@ -424,4 +427,5 @@ def get_recent_changes() -> list[dict]:
             dynamodb.delete_item(settings.calendar_sync_table, CURSOR_KEY)
             return []
         logger.error(f"Failed to get Dropbox changes: {e}")
+        emit_metric("DropboxWebhook", "ProcessChangesFailed")
         return []

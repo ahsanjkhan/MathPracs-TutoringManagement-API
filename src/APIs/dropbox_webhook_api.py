@@ -8,6 +8,7 @@ import logging
 from fastapi import APIRouter, Request, Response, HTTPException
 
 from src.config import get_settings
+from src.functions.metrics import emit_metric
 from src.functions import dropbox, discord_utils, tutor_functions, session_functions
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ async def dropbox_webhook_notification(request: Request):
         app_secret = creds.get("app_secret")
         if not app_secret:
             logger.error("Dropbox app_secret not configured")
+            emit_metric("DropboxWebhook", "SignatureCheckFailed")
             raise HTTPException(status_code=500, detail="Webhook not configured")
 
         # Verify HMAC signature
@@ -56,11 +58,13 @@ async def dropbox_webhook_notification(request: Request):
 
         if not hmac.compare_digest(signature, expected_sig):
             logger.warning("Invalid Dropbox webhook signature")
+            emit_metric("DropboxWebhook", "InvalidSignature")
             raise HTTPException(status_code=401, detail="Invalid signature")
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error verifying Dropbox signature: {e}")
+        emit_metric("DropboxWebhook", "SignatureCheckFailed")
         raise HTTPException(status_code=500, detail="Signature verification failed")
 
     # Parse notification
@@ -130,23 +134,29 @@ def process_dropbox_changes():
             # Find current tutor via most recent session
             tutor = find_tutor_for_student(student_name)
             if not tutor:
-                logger.warning(f"No tutor found for student: {student_name}")
+                logger.error(f"No tutor found for student: {student_name}")
+                emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
                 continue
 
             if not tutor.dropbox_discord_channel_id:
-                logger.warning(f"Tutor {tutor.display_name} has no Dropbox Discord channel for student: {student_name}")
+                logger.error(f"Tutor {tutor.display_name} has no Dropbox Discord channel for student: {student_name}")
+                emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
                 continue
 
             # Send notification
-            discord_utils.notify_homework_upload(
+            notified = discord_utils.notify_homework_upload(
                 student_name=student_name,
                 file_name=name,
                 tutor_discord_channel_id=tutor.dropbox_discord_channel_id
             )
-            logger.info(f"Notified tutor {tutor.display_name} about upload: {student_name} - {name}")
+            if notified:
+                logger.info(f"Notified tutor {tutor.display_name} about upload: {student_name} - {name}")
+            else:
+                emit_metric("DropboxWebhook", "HomeworkNotifyFailed")
 
     except Exception as e:
         logger.error(f"Error processing Dropbox changes: {e}")
+        emit_metric("DropboxWebhook", "ProcessChangesFailed")
 
 
 def extract_student_from_path(path: str) -> str | None:

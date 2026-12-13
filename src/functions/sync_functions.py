@@ -6,6 +6,7 @@ from typing import Optional
 import re
 
 from src.config import get_settings
+from src.functions.metrics import emit_metric
 from src.functions import dynamodb, google_calendar, google_docs, google_meet, tutor_functions, session_functions, dropbox, ssm_utils
 from src.functions import discord_utils  # COMMENT LINE 10 to enable Discord channel creation
 from src.models.tutor_v2_model import TutorV2Update, TutorStatus, TutorMetadataV2UpdateNameOnly
@@ -127,27 +128,39 @@ def sync_calendar_list() -> dict:
             if channel_id:
                 logger.info(f"Created Discord channel for tutor: {tutor.tutor_name}")
                 onboarding_msg_id = discord_utils.send_onboarding_message(channel_id, display_name)
+                if not onboarding_msg_id:
+                    emit_metric("Onboarding", "DiscordMessageFailed")
                 tutor_functions.set_tutor_discord_channel(tutor.tutor_id, channel_id, onboarding_msg_id)
+            else:
+                emit_metric("Onboarding", "DiscordChannelCreateFailed")
 
             dropbox_channel_id = discord_utils.create_dropbox_channel(tutor.tutor_name)
             if dropbox_channel_id:
                 logger.info(f"Created Dropbox Discord channel for tutor: {tutor.tutor_name}")
                 tutor_functions.set_tutor_dropbox_channel(tutor.tutor_id, dropbox_channel_id)
+            else:
+                emit_metric("Onboarding", "DiscordChannelCreateFailed")
 
             feedback_channel_id = discord_utils.create_feedback_channel(tutor.tutor_name)
             if feedback_channel_id:
                 logger.info(f"Created feedback Discord channel for tutor: {tutor.tutor_name}")
                 tutor_functions.set_tutor_feedback_channel(tutor.tutor_id, feedback_channel_id)
+            else:
+                emit_metric("Onboarding", "DiscordChannelCreateFailed")
 
             session_reminders_channel_id = discord_utils.create_session_reminders_channel(tutor.tutor_name)
             if session_reminders_channel_id:
                 logger.info(f"Created session reminders Discord channel for tutor: {tutor.tutor_name}")
                 tutor_functions.set_tutor_session_reminders_channel(tutor.tutor_id, session_reminders_channel_id)
+            else:
+                emit_metric("Onboarding", "DiscordChannelCreateFailed")
 
             payments_channel_id = discord_utils.create_payments_channel(tutor.tutor_name)
             if payments_channel_id:
                 logger.info(f"Created payments Discord channel for tutor: {tutor.tutor_name}")
                 tutor_functions.set_tutor_payments_channel(tutor.tutor_id, payments_channel_id)
+            else:
+                emit_metric("Onboarding", "DiscordChannelCreateFailed")
 
     if not calendars:
         u2, d2 = refresh_tracked_tutors()
@@ -296,20 +309,24 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                         local_time = session_start.astimezone(tutor_tz)
                         session_time = local_time.strftime("%b %d, %Y at %I:%M %p")
 
-                        discord_utils.send_feedback_request(
+                        sent = discord_utils.send_feedback_request(
                             channel_id=tutor.feedback_discord_channel_id,
                             session_id=s.session_id,
                             student_name=student_name,
                             tutor_name=tutor_name,
                             session_time=session_time
                         )
-                        logger.info(f"Sent feedback request for {student_name}'s session to {tutor_name}")
+                        if sent:
+                            logger.info(f"Sent feedback request for {student_name}'s session to {tutor_name}")
+                        else:
+                            emit_metric("SessionFeedback", "RequestSendFailed")
                 else:
                     created += 1
 
                 # Create student doc if it doesn't exist, and attach doc to event
                 student_name = google_docs.extract_student_name(s.summary)
                 if student_name:
+                    failed_step = "StudentDocCreateFailed"
                     try:
                         # Check DynamoDB first (source of truth)
                         existing_student = dynamodb.get_item(settings.students_table, {"studentName": student_name})
@@ -325,7 +342,11 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                     if attached:
                                         logger.info(f"Attached doc to event: {s.summary}")
                                 except Exception as attach_err:
-                                    logger.warning(f"Could not attach doc to {s.summary}: {attach_err}")
+                                    logger.error(f"Could not attach doc to {s.summary}: {attach_err}")
+                                    emit_metric("Sync", "DocAttachFailed")
+                            else:
+                                logger.error(f"Student {student_name} has no docId, cannot attach doc to {s.summary}")
+                                emit_metric("Sync", "StudentDocMissing")
                             _verified_students.add(student_name)
                         elif student_name not in _verified_students:
                             logger.info(f"Creating student doc for: {student_name}")
@@ -334,6 +355,7 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                             if doc:
                                 # Create Google Meet space
                                 meet_url = None
+                                failed_step = "MeetSpaceCreateFailed"
                                 meet_space = google_meet.create_meet_space(student_name)
                                 if meet_space:
                                     meet_url = meet_space.get("meeting_uri")
@@ -342,13 +364,16 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                 view_link = None
                                 upload_link = None
                                 dropbox_folder_name = f"{student_name} MathPracs"
+                                failed_step = "DropboxSetupFailed"
                                 dropbox_path = dropbox.create_folder(dropbox_folder_name)
                                 if dropbox_path:
                                     view_link = dropbox.get_shared_link(dropbox_path)
                                     upload_link = dropbox.create_file_request(dropbox_folder_name, dropbox_path)
                                     if view_link and upload_link:
+                                        failed_step = "GoogleDocFailed"
                                         google_docs.write_links_to_doc(doc["id"], student_name, view_link, upload_link, meet_url)
 
+                                failed_step = "StudentDocCreateFailed"
                                 student = StudentV2(
                                     student_name=student_name,
                                     doc_id=doc["id"],
@@ -396,8 +421,10 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                                 if attached:
                                                     logger.info(f"Attached doc to event: {evt_summary}")
                                             except Exception as attach_err:
-                                                logger.warning(f"Could not attach doc to {evt_summary}: {attach_err}")
+                                                logger.error(f"Could not attach doc to {evt_summary}: {attach_err}")
+                                                emit_metric("Sync", "DocAttachFailed")
                     except Exception as e:
                         logger.error(f"Failed to create student doc for {student_name} after retries: {e}")
+                        emit_metric("Onboarding", failed_step)
 
     return {"created": created, "updated": updated, "deleted": deleted, "docs_created": docs_created}

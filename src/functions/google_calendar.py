@@ -160,5 +160,5 @@ def attach_doc_to_event(calendar_id: str, event_id: str, doc_id: str, doc_title:
 
         return True
     except Exception as e:
-        logger.warning(f"Failed to attach doc to event {event_id}: {e}")
+        logger.error(f"Failed to attach doc to event {event_id}: {e}")
         raise
