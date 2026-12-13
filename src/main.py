@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from mangum import Mangum
 from src.APIs import sync_api, discord_api, dropbox_webhook_api
 from src.functions import sync_functions, discord_commands, dropbox
+from src.functions.metrics import emit_metric
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,8 +40,10 @@ def lambda_handler(event, context):
                 handler_fn(task["interaction"], task["application_id"])
             except Exception as e:
                 logger.error(f"Discord task failed for '{command}': {e}")
+                emit_metric("DiscordCommands", "DeferredTaskFailed")
         else:
-            logger.warning(f"Unknown discord_task command: {command}")
+            logger.error(f"Unknown discord_task command: {command}")
+            emit_metric("DiscordCommands", "DeferredTaskFailed")
         return {"statusCode": 200}
 
     # EventBridge scheduled events
@@ -55,6 +58,7 @@ def lambda_handler(event, context):
                 return {"statusCode": 200, "body": result}
             except Exception as e:
                 logger.error(f"Archive failed: {str(e)}")
+                emit_metric("DropboxArchive", "RunFailed")
                 return {"statusCode": 500, "body": {"error": str(e)}}
 
         if action == 'migrate-s3-to-zips':
@@ -104,6 +108,7 @@ def lambda_handler(event, context):
             sessions_result = sync_functions.sync_events_list(tutor_cal_id="ALL")
             print(f"sync_functions.sync_events_list done")
             logger.info(f"Sync completed - calendars: {calendar_result}, sessions: {sessions_result}")
+            emit_metric("Sync", "Completed")
             return {
                 "statusCode": 200,
                 "body": {
@@ -114,6 +119,7 @@ def lambda_handler(event, context):
             }
         except Exception as e:
             logger.error(f"Sync failed: {str(e)}")
+            emit_metric("Sync", "SyncFailed")
             return {
                 "statusCode": 500,
                 "body": {"error": str(e)}

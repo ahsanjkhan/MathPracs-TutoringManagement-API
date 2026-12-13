@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from src.config import get_settings
+from src.functions.metrics import emit_metric
 from src.functions import (
     tutor_functions,
     session_functions,
@@ -98,9 +99,11 @@ def send_followup(
         )
         if response.status_code not in (200, 204):
             logger.error(f"send_followup Discord error {response.status_code}: {response.text}")
+            emit_metric("DiscordCommands", "FollowupSendFailed")
         return response.status_code in (200, 204)
     except Exception as e:
         logger.error(f"Failed to send followup: {e}")
+        emit_metric("DiscordCommands", "FollowupSendFailed")
         return False
 
 
@@ -546,6 +549,7 @@ def _handle_profit(recipient: str, interaction: dict, application_id: str) -> No
         rows = _compute_monthly_student_profits(month_start, month_end, central_tz)
     except Exception as e:
         logger.error(f"_compute_monthly_student_profits failed: {e}", exc_info=True)
+        emit_metric("DiscordCommands", "ProfitReportFailed")
         send_followup(application_id, token, content=f"Error computing profit: {str(e)}")
         return
 
@@ -1118,6 +1122,7 @@ def handle_get_archived_files(interaction: dict, application_id: str) -> None:
         archives = dropbox.list_archived_zips(student_name)
     except Exception as e:
         logger.error(f"Failed to list archived files for {student_name}: {e}")
+        emit_metric("DiscordCommands", "ArchivedFilesLookupFailed")
         send_followup(application_id, token, content=f"Error retrieving archived files: {str(e)}")
         return
 
@@ -1154,6 +1159,7 @@ def handle_archived_files_select(interaction: dict) -> dict:
         url, file_count = dropbox.get_archived_zip_url(student_name, archive)
     except Exception as e:
         logger.error(f"Failed to get archived files ZIP for {student_name} ({archive}): {e}")
+        emit_metric("DiscordCommands", "ArchivedFilesLookupFailed")
         return {"type": 4, "data": {"content": f"Error retrieving archived files: {str(e)}", "flags": 64}}
 
     if not url:
@@ -1354,6 +1360,7 @@ def handle_feedback_modal_submit(interaction: dict) -> dict:
     summary = groq_utils.generate_feedback_summary(raw_feedback, student_name)
 
     if not summary:
+        emit_metric("SessionFeedback", "SummaryFailed")
         return {"type": 4, "data": {"content": "Failed to generate summary. Please try again.", "flags": 64}}
 
     # Post to feedback channel
@@ -1375,6 +1382,7 @@ def handle_feedback_modal_submit(interaction: dict) -> dict:
 
         return {"type": 4, "data": {"content": "Feedback submitted successfully!", "flags": 64}}
     else:
+        emit_metric("SessionFeedback", "PostFailed")
         return {"type": 4, "data": {"content": "Failed to post feedback. Please try again.", "flags": 64}}
 
 

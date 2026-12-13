@@ -5,6 +5,7 @@ import re
 import boto3
 import httpx
 from src.config import get_settings
+from src.functions.metrics import emit_metric
 from src.models.student_v2_model import PaymentCollector
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def invoke_discord_task(command: str, interaction: dict, application_id: str) ->
     function_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
     if not function_name:
         logger.error("AWS_LAMBDA_FUNCTION_NAME not set — cannot defer Discord task")
+        emit_metric("DiscordCommands", "DeferredTaskInvokeFailed")
         return
     try:
         boto3.client("lambda", region_name=settings.aws_region).invoke(
@@ -73,6 +75,7 @@ def invoke_discord_task(command: str, interaction: dict, application_id: str) ->
         )
     except Exception as e:
         logger.error(f"Failed to invoke async Discord task for '{command}': {e}")
+        emit_metric("DiscordCommands", "DeferredTaskInvokeFailed")
 
 
 def normalize_tutor_name(name: str) -> str:

@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 
 from src.functions import discord_utils, discord_commands
+from src.functions.metrics import emit_metric
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/discord", tags=["Discord"])
@@ -58,10 +59,12 @@ async def discord_interactions(request: Request):
 
     if not public_key:
         logger.error("Discord public_key not configured in Secrets Manager")
+        emit_metric("DiscordCommands", "BotNotConfigured")
         raise HTTPException(status_code=500, detail="Bot not configured")
 
     # Verify signature
     if not verify_signature(body, signature, timestamp, public_key):
+        emit_metric("DiscordCommands", "InvalidSignature")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
     # Parse interaction

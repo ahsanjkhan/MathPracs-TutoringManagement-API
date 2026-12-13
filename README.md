@@ -24,6 +24,7 @@ This API automatically syncs with Google Calendar to track tutoring sessions and
 - **Session Feedback** - AI-powered feedback summaries via Groq
 - **AWS Lambda Ready** - Runs serverless via Mangum adapter
 - **EventBridge Polling** - Syncs every 3 minutes automatically
+- **Metrics & Alarms** - Failures emit CloudWatch metrics (`MathPracs/TutoringManagement`, one `Reason` per failure); alarms post to the `#backend-api` Discord channel via the alarm notifier Lambda
 
 ## Tech Stack
 
@@ -40,6 +41,8 @@ This API automatically syncs with Google Calendar to track tutoring sessions and
 ## Project Structure
 
 ```
+alarm_notifier/
+└── handler/lambda_function.py  # Posts CloudWatch alarms to Discord #backend-api
 src/
 ├── main.py                 # FastAPI app entry point + Lambda handler
 ├── config.py               # Settings and configuration
@@ -60,6 +63,7 @@ src/
 │   ├── google_meet.py      # Google Meet API
 │   ├── dropbox.py          # Dropbox API
 │   ├── dynamodb.py         # DynamoDB operations
+│   ├── metrics.py          # CloudWatch failure metrics
 │   ├── ssm_utils.py        # SSM Parameter Store utilities
 │   └── utils.py            # General utilities
 ├── models/

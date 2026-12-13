@@ -46,6 +46,8 @@ class Settings(BaseSettings):
 # Cutoff date for session sync (only sync sessions on or after this date)
 SESSION_CUTOFF_DATE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
+METRICS_NAMESPACE = "MathPracs/TutoringManagement"
+
 
 @lru_cache
 def get_settings() -> Settings:
