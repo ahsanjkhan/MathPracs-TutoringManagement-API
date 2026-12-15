@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from typing import Optional
 import re
 
-from src.config import get_settings
+from src.config import get_settings, VALID_SESSION_NAME_SUFFIXES
 from src.functions.metrics import emit_metric
 from src.functions import dynamodb, google_calendar, google_docs, google_meet, tutor_functions, session_functions, dropbox, ssm_utils
 from src.functions import discord_utils  # COMMENT LINE 10 to enable Discord channel creation
@@ -24,6 +24,13 @@ _verified_students = set()
 # Sync lock to prevent concurrent syncs (thread-safe)
 _sync_lock = threading.Lock()
 _sync_in_progress = False
+
+
+def is_valid_session_name(summary: str) -> bool:
+    student_name = google_docs.extract_student_name(summary)
+    if not student_name:
+        return False
+    return summary in {f"{student_name} Tutoring{suffix}" for suffix in VALID_SESSION_NAME_SUFFIXES}
 
 
 def get_sync_state(sync_type: str) -> Optional[CalendarListState]:
@@ -277,6 +284,10 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
             s = session_functions.event_to_session(tutor.tutor_id, event)
             if not s:
                 continue
+
+            if not is_valid_session_name(s.summary):
+                logger.warning(f"Invalid session name for session {s.session_id} of tutor {tutor.tutor_id}: {s.summary}")
+                emit_metric("Sync", "InvalidSessionName")
 
             existing = session_functions.get_session(tutor.tutor_id, s.session_id)
 
