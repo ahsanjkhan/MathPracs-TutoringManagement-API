@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from typing import Optional
 import re
 
-from src.config import get_settings, VALID_SESSION_NAME_SUFFIXES
+from src.config import get_settings, VALID_PROPOSED_SESSION_NAME_SUFFIX, VALID_SESSION_NAME_SUFFIXES
 from src.functions.metrics import emit_metric
 from src.functions import dynamodb, google_calendar, google_docs, google_meet, tutor_functions, session_functions, dropbox, ssm_utils
 from src.functions import discord_utils  # COMMENT LINE 10 to enable Discord channel creation
@@ -30,7 +30,8 @@ def is_valid_session_name(summary: str) -> bool:
     student_name = google_docs.extract_student_name(summary)
     if not student_name:
         return False
-    return summary in {f"{student_name} Tutoring{suffix}" for suffix in VALID_SESSION_NAME_SUFFIXES}
+    suffix = summary.removeprefix(f"{student_name} Tutoring")
+    return suffix in VALID_SESSION_NAME_SUFFIXES or VALID_PROPOSED_SESSION_NAME_SUFFIX.fullmatch(suffix) is not None
 
 
 def get_sync_state(sync_type: str) -> Optional[CalendarListState]:
