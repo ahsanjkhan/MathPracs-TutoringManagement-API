@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from pydantic_settings import BaseSettings
 from functools import lru_cache
@@ -49,6 +50,7 @@ SESSION_CUTOFF_DATE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 METRICS_NAMESPACE = "MathPracs/TutoringManagement"
 
 VALID_SESSION_NAME_SUFFIXES = ("", " Demo", " (no-show)", " (Proposed)")
+VALID_PROPOSED_SESSION_NAME_SUFFIX = re.compile(r" \(Proposed #[1-9][0-9]*\)")
 
 
 @lru_cache
