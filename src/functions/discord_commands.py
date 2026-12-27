@@ -944,6 +944,7 @@ def handle_record_payment(interaction: dict) -> dict:
     student_name = None
     amount = None
     action_by = None
+    note = None
     transaction_type = TransactionType.CREDIT
 
     for opt in options:
@@ -958,9 +959,11 @@ def handle_record_payment(interaction: dict) -> dict:
             # Validate it's a valid enum value
             if action_by and action_by not in [e.value for e in PaymentCollector]:
                 return {"type": 4, "data": {"content": f"Invalid action_by. Must be one of: {', '.join([e.value for e in PaymentCollector])}", "flags": 64}}
+        elif name == "note":
+            note = value.strip()
 
-    if not all([student_name, amount is not None, action_by]):
-        return {"type": 4, "data": {"content": "Please provide student_name, amount, and action_by.", "flags": 64}}
+    if not all([student_name, amount is not None, action_by, note]):
+        return {"type": 4, "data": {"content": "Please provide student_name, amount, action_by, and note.", "flags": 64}}
 
     # Verify student exists
     student = student_functions.get_student(student_name)
@@ -975,6 +978,7 @@ def handle_record_payment(interaction: dict) -> dict:
             student_name=normalized_student_name,
             amount=amount,
             action_by=action_by,
+            note=note,
             transaction_type=transaction_type
         )
 
