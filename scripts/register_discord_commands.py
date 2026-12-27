@@ -140,9 +140,14 @@ COMMANDS = [
             },
             {
                 "name": "action_by",
-                "description": "Who collected the payment (muaz, ahsan, business)",
+                "description": "Who received the payment",
                 "type": 3,  # STRING
                 "required": True,
+                "choices": [
+                    {"name": "Muaz", "value": "muaz"},
+                    {"name": "Ahsan", "value": "ahsan"},
+                    {"name": "Business (DO NOT USE UNTIL WE HAVE BUSINESS BANK ACCOUNT)", "value": "business"},
+                ],
             },
         ],
         **ADMIN_ONLY,
