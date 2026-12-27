@@ -101,6 +101,14 @@ class TransactionType(str, Enum):
     CREDIT = "CREDIT"  # Student paid money
 
 
+class TransactionReason(str, Enum):
+    WEEKLY_CHARGE = "weekly_charge"
+    PAYMENT = "payment"
+    CORRECTION = "correction"
+    PROMO = "promo"
+    WRITE_OFF = "write_off"
+
+
 class Transaction(BaseModel):
     """Payment transaction record."""
     student_name: str  # Partition key
@@ -108,6 +116,8 @@ class Transaction(BaseModel):
     transaction_type: TransactionType
     amount: float
     action_by: str
+    reason: TransactionReason
+    note: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     def to_dynamodb(self) -> dict:
@@ -117,6 +127,8 @@ class Transaction(BaseModel):
             "transactionType": self.transaction_type.value,
             "amount": self.amount,
             "actionBy": self.action_by,
+            "reason": self.reason.value,
+            "note": self.note,
             "timestamp": self.timestamp.isoformat(),
         }
 
@@ -128,6 +140,8 @@ class Transaction(BaseModel):
             transaction_type=TransactionType(item["transactionType"]),
             amount=float(item["amount"]),
             action_by=item["actionBy"],
+            reason=TransactionReason(item["reason"]),
+            note=item["note"],
             timestamp=datetime.fromisoformat(item["timestamp"]),
         )
 
@@ -150,6 +164,8 @@ class PaymentRecord(BaseModel):
     student_name: str
     amount: float
     action_by: str
+    note: str
+    reason: TransactionReason = TransactionReason.PAYMENT
     transaction_type: TransactionType = TransactionType.DEBIT
     
     def to_transaction(self) -> Transaction:
@@ -161,5 +177,7 @@ class PaymentRecord(BaseModel):
             transaction_type=self.transaction_type,
             amount=self.amount,
             action_by=self.action_by,
+            reason=self.reason,
+            note=self.note,
             timestamp=timestamp
         )

@@ -149,6 +149,12 @@ COMMANDS = [
                     {"name": "Business (DO NOT USE UNTIL WE HAVE BUSINESS BANK ACCOUNT)", "value": "business"},
                 ],
             },
+            {
+                "name": "note",
+                "description": "How the student paid (e.g. Zelle, Apple Pay)",
+                "type": 3,  # STRING
+                "required": True,
+            },
         ],
         **ADMIN_ONLY,
     },
