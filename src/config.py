@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     transactions_table: str = "Transactions"
     tutor_transactions_table: str = "TutorTransactions"
     business_internal_debts_table: str = "BusinessInternalDebts"
+    business_expenses_table: str = "BusinessExpenses"
 
     # Secrets Manager
     google_credentials_secret_name: str = "tutoring-api/google-credentials-cdk"

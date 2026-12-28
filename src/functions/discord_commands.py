@@ -30,6 +30,7 @@ from src.models.session_model import SessionStatus
 from src.models.student_v2_model import BalanceAdjustment, StudentMetadataV2Update, PaymentCollector, PaymentRecord, TransactionReason, TransactionType
 from src.models.tutor_v2_model import TutorStatus, TutorMetadataV2Update, TutorPaymentRecord
 from src.models.business_internal_debt_model import PARTNERS, PartnerPaymentRecord
+from src.models.business_expense_model import BusinessExpense, ExpenseCategory
 
 from decimal import Decimal
 
@@ -645,6 +646,7 @@ def handle_help(interaction: dict) -> dict:
         ("manually_adjust_student_balance", "Raise or lower a student's balance when no money came in"),
         ("record_tutor_payment_sent",       "Record a payment sent to a tutor"),
         ("record_partner_payment_received", "Record a payment received from your business partner"),
+        ("record_business_expense",         "Record a business bill (AWS, Twilio, Hostinger, ads, etc.)"),
         ("business_balance",     "Show what Ahsan and Muaz owe each other"),
         ("earnings_all_tutors",  "View total earnings across all tutors for the current month"),
         ("hours_tutored_chart",  "Bar chart of total hours tutored per month"),
@@ -1182,6 +1184,58 @@ def handle_record_partner_payment_received(interaction: dict) -> dict:
 
     except Exception as e:
         return {"type": 4, "data": {"content": f"Error recording partner payment: {str(e)}", "flags": 64}}
+
+
+def handle_record_business_expense(interaction: dict) -> dict:
+    options = interaction.get("data", {}).get("options", [])
+
+    category = None
+    amount = None
+    action_by = None
+    note = None
+
+    for opt in options:
+        name = opt.get("name")
+        value = opt.get("value")
+        if name == "category":
+            category = value if value else None
+            if category and category not in [e.value for e in ExpenseCategory]:
+                return {"type": 4, "data": {"content": f"Invalid category. Must be one of: {', '.join([e.value for e in ExpenseCategory])}", "flags": 64}}
+        elif name == "amount":
+            amount = float(value)
+        elif name == "paid_by":
+            action_by = value if value else None
+            if action_by and action_by not in PARTNERS:
+                return {"type": 4, "data": {"content": f"Invalid paid_by. Must be one of: {', '.join(sorted(PARTNERS))}", "flags": 64}}
+        elif name == "note":
+            note = value.strip()
+
+    if not all([category, amount is not None, action_by, note]):
+        return {"type": 4, "data": {"content": "Please provide category, amount, paid_by, and note.", "flags": 64}}
+
+    if amount <= 0:
+        return {"type": 4, "data": {"content": "Amount must be greater than 0.", "flags": 64}}
+
+    try:
+        expense = BusinessExpense(
+            category=category,
+            amount=amount,
+            action_by=action_by,
+            note=note
+        )
+
+        dynamodb.put_item(settings.business_expenses_table, expense.to_dynamodb())
+
+        return {
+            "type": 4,
+            "data": {
+                "content": f"Successfully recorded: **{category}** expense of **${amount:.2f}** paid by {action_by}",
+                "flags": 64
+            }
+        }
+
+    except Exception as e:
+        return {"type": 4, "data": {"content": f"Error recording business expense: {str(e)}", "flags": 64}}
 
 
 def handle_business_balance(interaction: dict) -> dict:

@@ -72,6 +72,7 @@ src/
 │   ├── session_model.py        # Session data models
 │   ├── student_v2_model.py     # Student data models
 │   ├── business_internal_debt_model.py # Business partner debt models
+│   ├── business_expense_model.py # Business expense model
 │   └── calendar_state_model.py # Sync state model
 └── scripts/
     ├── register_discord_commands.py  # Discord command registration
@@ -123,6 +124,7 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 | `/manually_adjust_student_balance <student_name> <amount> <reason> <note>` | Change a student's balance when no money came in. `amount` is always positive; `reason` is a dropdown that sets the direction: billed too much (CREDIT, `correction`), billed too little (DEBIT, `correction`), promotional credit (CREDIT, `promo`) or write-off (CREDIT, `write_off`). `note` says what happened. Saved in Transactions with `actionBy` `manual-adjustment`, so it never counts in the Ahsan/Muaz settlement |
 | `/record_tutor_payment_sent <tutor_name> <amount> <action_by>` | Record a payment sent to a tutor (DEBIT in TutorTransactions, raises the tutor's balance) |
 | `/record_partner_payment_received <amount> <action_by>` | Record a payment received from the business partner (CREDIT in BusinessInternalDebts) |
+| `/record_business_expense <category> <amount> <paid_by> <note>` | Record a business bill that isn't tied to a student, in BusinessExpenses. `category` is AWS, Twilio, Hostinger, Google Ads, Meta Ads or Other; `paid_by` is `muaz` or `ahsan`; `note` says what the bill was. The date is when it's recorded, so a late entry should say so in the note. Not part of the Ahsan/Muaz settlement |
 | `/business_balance` | Show what Ahsan and Muaz owe each other (BusinessInternalDebts) |
 | `/profit_muaz` | Profit report for Muaz for the current month |
 | `/profit_ahsan` | Profit report for Ahsan for the current month |
@@ -164,6 +166,7 @@ Tables are created by the CDK stack:
 | StudentsV2 | studentName (S) | - |
 | StudentsMetadataV2 | studentName (S) | - |
 | Transactions | studentName (S) | transactionKey (S) |
+| BusinessExpenses | category (S) | timestamp (S) |
 | CalendarListState | syncType (S) | - |
 
 #### Transactions
