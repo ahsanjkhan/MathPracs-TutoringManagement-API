@@ -250,6 +250,7 @@ Environment variables (prefix with `TUTORING_`):
 | `GROQ_CREDENTIALS_SECRET_NAME` | tutoring-api/groq-credentials-cdk | Groq credentials secret |
 | `PARENT_DRIVE_FOLDER_ID_SSM_NAME` | /tutoring-api/parent-drive-folder-id | Google Drive parent folder SSM param |
 | `DROPBOX_PARENT_FOLDER_SSM_NAME` | /tutoring-api/dropbox-parent-folder | Dropbox parent folder SSM param |
+| `DEFAULT_STUDENT_PHONE_NUMBERS_SSM_NAME` | /tutoring-api/default-student-phone-numbers | SSM param with the phone numbers added to every new student, comma-separated |
 
 ## How It Works
 

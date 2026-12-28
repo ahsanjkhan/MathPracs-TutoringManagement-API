@@ -897,7 +897,7 @@ def handle_update_student(interaction: dict) -> dict:
                 {
                     "type": 18,
                     "label": "Phone Numbers (JSON)",
-                    "description": 'e.g. {"18325745458": {"sessionReminders": true, "paymentReminders": false},...',
+                    "description": 'e.g. {"12025550123": {"sessionReminders": true, "paymentReminders": false},...',
                     "component": {
                         "type": 4,
                         "custom_id": f"phone_numbers_{modal_uuid}",

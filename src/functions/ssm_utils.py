@@ -1,5 +1,6 @@
 import boto3
 from functools import lru_cache
+from typing import List
 from src.config import get_settings
 
 settings = get_settings()
@@ -18,3 +19,6 @@ def get_parent_drive_folder_id() -> str:
 def get_dropbox_parent_folder() -> str:
     """Get the dropbox parent folder path from SSM."""
     return get_ssm_parameter(settings.dropbox_parent_folder_ssm_name)
+
+def get_default_student_phone_numbers() -> List[str]:
+    return [phone_number.strip() for phone_number in get_ssm_parameter(settings.default_student_phone_numbers_ssm_name).split(",")]

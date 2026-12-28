@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # SSM Parameters
     parent_drive_folder_id_ssm_name: str = "/tutoring-api/parent-drive-folder-id"
     dropbox_parent_folder_ssm_name: str = "/tutoring-api/dropbox-parent-folder"
+    default_student_phone_numbers_ssm_name: str = "/tutoring-api/default-student-phone-numbers"
 
     # S3 Archive
     dropbox_archive_bucket: str = "mathpracs-dropbox-archive"
