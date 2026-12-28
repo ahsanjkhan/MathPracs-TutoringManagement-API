@@ -114,8 +114,10 @@ async def discord_interactions(request: Request):
         elif command_name == "hours_tutored_chart":
             discord_utils.invoke_discord_task("hours_tutored_chart", interaction, application_id)
             return DEFERRED
-        elif command_name == "record_payment":
-            return discord_commands.handle_record_payment(interaction)
+        elif command_name == "record_student_payment":
+            return discord_commands.handle_record_student_payment(interaction)
+        elif command_name == "manually_adjust_student_balance":
+            return discord_commands.handle_manually_adjust_student_balance(interaction)
         elif command_name == "record_tutor_payment_sent":
             return discord_commands.handle_record_tutor_payment_sent(interaction)
         elif command_name == "record_partner_payment_received":

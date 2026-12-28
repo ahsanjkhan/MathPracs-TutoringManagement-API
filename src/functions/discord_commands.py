@@ -27,7 +27,7 @@ from src.functions import (
 )
 from src.functions.google_docs import extract_student_name
 from src.models.session_model import SessionStatus
-from src.models.student_v2_model import StudentMetadataV2Update, PaymentCollector, PaymentRecord, TransactionType
+from src.models.student_v2_model import BalanceAdjustment, StudentMetadataV2Update, PaymentCollector, PaymentRecord, TransactionReason, TransactionType
 from src.models.tutor_v2_model import TutorStatus, TutorMetadataV2Update, TutorPaymentRecord
 from src.models.business_internal_debt_model import PARTNERS, PartnerPaymentRecord
 
@@ -44,6 +44,7 @@ class _DecimalEncoder(json.JSONEncoder):
 CALENDAR_LIST_SYNC_TYPE = "calendarList"
 ARCHIVED_FILES_SELECT_CUSTOM_ID_PREFIX = "archived_files_select:"
 DISCORD_SELECT_MAX_OPTIONS = 25
+MANUAL_ADJUSTMENT_ACTION_BY = "manual-adjustment"
 
 
 
@@ -640,7 +641,8 @@ def handle_help(interaction: dict) -> dict:
         ("get_student",          "Get details for a student"),
         ("update_tutor",         "Update tutor details"),
         ("update_student",       "Update student details"),
-        ("record_payment",       "Record a payment transaction for a student"),
+        ("record_student_payment",          "Record a payment received from a student"),
+        ("manually_adjust_student_balance", "Raise or lower a student's balance when no money came in"),
         ("record_tutor_payment_sent",       "Record a payment sent to a tutor"),
         ("record_partner_payment_received", "Record a payment received from your business partner"),
         ("business_balance",     "Show what Ahsan and Muaz owe each other"),
@@ -937,8 +939,8 @@ def handle_update_student(interaction: dict) -> dict:
     return payload_modal
 
 
-def handle_record_payment(interaction: dict) -> dict:
-    """Handle /record_payment command."""
+def handle_record_student_payment(interaction: dict) -> dict:
+    """Handle /record_student_payment command."""
     options = interaction.get("data", {}).get("options", [])
 
     student_name = None
@@ -1004,6 +1006,86 @@ def handle_record_payment(interaction: dict) -> dict:
 
     except Exception as e:
         return {"type": 4, "data": {"content": f"Error recording payment: {str(e)}", "flags": 64}}
+
+
+def handle_manually_adjust_student_balance(interaction: dict) -> dict:
+    options = interaction.get("data", {}).get("options", [])
+
+    student_name = None
+    amount = None
+    adjustment = None
+    note = None
+
+    for opt in options:
+        name = opt.get("name")
+        value = opt.get("value")
+        if name == "student_name":
+            student_name = value
+        elif name == "amount":
+            amount = float(value)
+        elif name == "reason":
+            adjustment = value if value else None
+            if adjustment and adjustment not in [e.value for e in BalanceAdjustment]:
+                return {"type": 4, "data": {"content": f"Invalid reason. Must be one of: {', '.join([e.value for e in BalanceAdjustment])}", "flags": 64}}
+        elif name == "note":
+            note = value.strip()
+
+    if not all([student_name, amount is not None, adjustment, note]):
+        return {"type": 4, "data": {"content": "Please provide student_name, amount, reason, and note.", "flags": 64}}
+
+    if amount <= 0:
+        return {"type": 4, "data": {"content": "Amount must be greater than 0. Pick the reason to raise or lower the balance.", "flags": 64}}
+
+    student = student_functions.get_student(student_name)
+    if not student:
+        return {"type": 4, "data": {"content": f"Student '{student_name}' not found.", "flags": 64}}
+
+    if adjustment == BalanceAdjustment.BILLED_TOO_MUCH:
+        transaction_type = TransactionType.CREDIT
+        reason = TransactionReason.CORRECTION
+    elif adjustment == BalanceAdjustment.BILLED_TOO_LITTLE:
+        transaction_type = TransactionType.DEBIT
+        reason = TransactionReason.CORRECTION
+    elif adjustment == BalanceAdjustment.PROMO:
+        transaction_type = TransactionType.CREDIT
+        reason = TransactionReason.PROMO
+    else:
+        transaction_type = TransactionType.CREDIT
+        reason = TransactionReason.WRITE_OFF
+
+    try:
+        payment_record = PaymentRecord(
+            student_name=student.student_name,
+            amount=amount,
+            action_by=MANUAL_ADJUSTMENT_ACTION_BY,
+            note=note,
+            reason=reason,
+            transaction_type=transaction_type
+        )
+
+        transaction = payment_record.to_transaction()
+
+        dynamodb.put_item(settings.transactions_table, transaction.to_dynamodb())
+
+        if transaction_type == TransactionType.DEBIT:
+            new_balance = student.balance + amount
+            action_text = "raised"
+        else:
+            new_balance = student.balance - amount
+            action_text = "lowered"
+
+        student_functions.update_student_balance(student.student_name, new_balance)
+
+        return {
+            "type": 4,
+            "data": {
+                "content": f"Successfully adjusted: **{student.student_name}** balance {action_text} by **${amount:.2f}** ({reason.value})\nNew balance: **${new_balance:.2f}**",
+                "flags": 64
+            }
+        }
+
+    except Exception as e:
+        return {"type": 4, "data": {"content": f"Error adjusting balance: {str(e)}", "flags": 64}}
 
 
 def handle_record_tutor_payment_sent(interaction: dict) -> dict:

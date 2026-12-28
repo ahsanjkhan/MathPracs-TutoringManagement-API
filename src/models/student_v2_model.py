@@ -97,14 +97,21 @@ class StudentMetadataV2(BaseModel):
 
 
 class TransactionType(str, Enum):
-    DEBIT = "DEBIT"    # Student owes money (weekly billing)
-    CREDIT = "CREDIT"  # Student paid money
+    DEBIT = "DEBIT"    # Raises what the student owes
+    CREDIT = "CREDIT"  # Lowers what the student owes
 
 
 class TransactionReason(str, Enum):
     WEEKLY_CHARGE = "weekly_charge"
     PAYMENT = "payment"
     CORRECTION = "correction"
+    PROMO = "promo"
+    WRITE_OFF = "write_off"
+
+
+class BalanceAdjustment(str, Enum):
+    BILLED_TOO_MUCH = "billed_too_much"
+    BILLED_TOO_LITTLE = "billed_too_little"
     PROMO = "promo"
     WRITE_OFF = "write_off"
 
