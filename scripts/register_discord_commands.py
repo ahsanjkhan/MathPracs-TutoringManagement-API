@@ -241,6 +241,50 @@ COMMANDS = [
         **ADMIN_ONLY,
     },
     {
+        "name": "record_business_expense",
+        "description": "Record a business bill that isn't tied to a student",
+        "options": [
+            {
+                "name": "category",
+                "description": "What the bill is for",
+                "type": 3,  # STRING
+                "required": True,
+                "choices": [
+                    {"name": "AWS", "value": "aws"},
+                    {"name": "Twilio", "value": "twilio"},
+                    {"name": "Hostinger", "value": "hostinger"},
+                    {"name": "Google Ads", "value": "google_ads"},
+                    {"name": "Meta Ads", "value": "meta_ads"},
+                    {"name": "Other", "value": "other"},
+                ],
+            },
+            {
+                "name": "amount",
+                "description": "Bill amount (positive number)",
+                "type": 10,  # NUMBER
+                "required": True,
+                "min_value": 0.01,
+            },
+            {
+                "name": "paid_by",
+                "description": "Who paid the bill",
+                "type": 3,  # STRING
+                "required": True,
+                "choices": [
+                    {"name": "Muaz", "value": "muaz"},
+                    {"name": "Ahsan", "value": "ahsan"},
+                ],
+            },
+            {
+                "name": "note",
+                "description": "What the bill was (e.g. December bill, domain renewal)",
+                "type": 3,  # STRING
+                "required": True,
+            },
+        ],
+        **ADMIN_ONLY,
+    },
+    {
         "name": "business_balance",
         "description": "Show what Ahsan and Muaz owe each other",
         **ADMIN_ONLY,
