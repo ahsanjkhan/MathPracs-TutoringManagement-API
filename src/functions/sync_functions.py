@@ -362,6 +362,10 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                             _verified_students.add(student_name)
                         elif student_name not in _verified_students:
                             logger.info(f"Creating student doc for: {student_name}")
+                            default_phone_numbers = {
+                                phone_number: {"sessionReminders": True, "paymentReminders": False}
+                                for phone_number in ssm_utils.get_default_student_phone_numbers()
+                            }
                             doc_name = f"{student_name} MathPracs"
                             doc = google_docs.create_doc(doc_name, ssm_utils.get_parent_drive_folder_id())
                             if doc:
@@ -396,16 +400,6 @@ def _sync_events_list_impl(tutor_cal_id: str) -> dict:
                                 )
                                 dynamodb.put_item(settings.students_table, student.to_dynamodb())
 
-                                default_phone_numbers = {
-                                    "18324174712": {
-                                        "sessionReminders": True,
-                                        "paymentReminders": False
-                                    },
-                                    "18325745458": {
-                                        "sessionReminders": True,
-                                        "paymentReminders": False
-                                    }
-                                }
                                 student_meta = StudentMetadataV2(
                                     student_name=student_name,
                                     phone_numbers=default_phone_numbers
