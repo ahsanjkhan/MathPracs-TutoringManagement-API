@@ -119,7 +119,8 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 | `/update_student <student_name>` | Update student via modal |
 | `/earnings_all_tutors` | View total earnings across all tutors for the current month |
 | `/hours_tutored_chart` | Bar chart of total hours tutored per month |
-| `/record_payment <student_name> <amount> <action_by> <note>` | Record a payment received from a student (CREDIT in Transactions with the reason `payment`, lowers the student's balance). `action_by` is who received it: `muaz`, `ahsan`, or `business` (paid into the business bank account; do not use until we have one). `note` is how the student paid (e.g. Zelle, Apple Pay) |
+| `/record_student_payment <student_name> <amount> <action_by> <note>` | Record a payment received from a student (CREDIT in Transactions with the reason `payment`, lowers the student's balance). `action_by` is who received it: `muaz`, `ahsan`, or `business` (paid into the business bank account; do not use until we have one). `note` is how the student paid (e.g. Zelle, Apple Pay) |
+| `/manually_adjust_student_balance <student_name> <amount> <reason> <note>` | Change a student's balance when no money came in. `amount` is always positive; `reason` is a dropdown that sets the direction: billed too much (CREDIT, `correction`), billed too little (DEBIT, `correction`), promotional credit (CREDIT, `promo`) or write-off (CREDIT, `write_off`). `note` says what happened. Saved in Transactions with `actionBy` `manual-adjustment`, so it never counts in the Ahsan/Muaz settlement |
 | `/record_tutor_payment_sent <tutor_name> <amount> <action_by>` | Record a payment sent to a tutor (DEBIT in TutorTransactions, raises the tutor's balance) |
 | `/record_partner_payment_received <amount> <action_by>` | Record a payment received from the business partner (CREDIT in BusinessInternalDebts) |
 | `/business_balance` | Show what Ahsan and Muaz owe each other (BusinessInternalDebts) |

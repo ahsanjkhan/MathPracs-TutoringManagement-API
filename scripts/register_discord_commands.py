@@ -123,8 +123,8 @@ COMMANDS = [
         **ADMIN_ONLY,
     },
     {
-        "name": "record_payment",
-        "description": "Record a payment transaction for a student",
+        "name": "record_student_payment",
+        "description": "Record a payment received from a student",
         "options": [
             {
                 "name": "student_name",
@@ -152,6 +152,44 @@ COMMANDS = [
             {
                 "name": "note",
                 "description": "How the student paid (e.g. Zelle, Apple Pay)",
+                "type": 3,  # STRING
+                "required": True,
+            },
+        ],
+        **ADMIN_ONLY,
+    },
+    {
+        "name": "manually_adjust_student_balance",
+        "description": "Raise or lower a student's balance when no money came in",
+        "options": [
+            {
+                "name": "student_name",
+                "description": "Student name",
+                "type": 3,  # STRING
+                "required": True,
+            },
+            {
+                "name": "amount",
+                "description": "Amount to adjust by (positive number)",
+                "type": 10,  # NUMBER
+                "required": True,
+                "min_value": 0.01,
+            },
+            {
+                "name": "reason",
+                "description": "Why the balance is changing",
+                "type": 3,  # STRING
+                "required": True,
+                "choices": [
+                    {"name": "Billing error: we billed the student too much by this amount.", "value": "billed_too_much"},
+                    {"name": "Billing error: we billed the student too little by this amount.", "value": "billed_too_little"},
+                    {"name": "Promotional credit: given for google reviews, referrals, etc.", "value": "promo"},
+                    {"name": "Write-off: we were not able to collect this amount from the student.", "value": "write_off"},
+                ],
+            },
+            {
+                "name": "note",
+                "description": "What happened (e.g. no-show was charged as a real session)",
                 "type": 3,  # STRING
                 "required": True,
             },
