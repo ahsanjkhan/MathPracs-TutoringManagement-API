@@ -166,6 +166,33 @@ Tables are created by the CDK stack:
 | Transactions | studentName (S) | transactionKey (S) |
 | CalendarListState | syncType (S) | - |
 
+#### Transactions
+
+Holds student transactions only: the history of why each student's balance changed. Tutor payments are in TutorTransactions, and what Ahsan and Muaz owe each other is in BusinessInternalDebts.
+
+Every row has the same 8 fields, all filled in:
+
+| Field | Meaning |
+|-------|---------|
+| `studentName` | The student |
+| `transactionKey` | `transactionType` and `timestamp`, joined with `#` |
+| `transactionType` | `DEBIT` raises the student's balance, `CREDIT` lowers it |
+| `amount` | Always positive |
+| `timestamp` | When the row was added (UTC) |
+| `actionBy` | Who or what made the change: `mathpracs-student-payment-reminder`, `muaz`, `ahsan`, `business` or `manual-adjustment` |
+| `reason` | Why the balance changed (see below) |
+| `note` | The details. Never shown to families |
+
+| `reason` | Type | Added by | Label on the student portal |
+|----------|------|----------|-----------------------------|
+| `weekly_charge` | DEBIT | The weekly student payment reminder | Weekly charge |
+| `payment` | CREDIT | `/record_student_payment` | Payment received |
+| `correction` | CREDIT or DEBIT | `/manually_adjust_student_balance` | Billing correction |
+| `promo` | CREDIT | `/manually_adjust_student_balance` | Promo credit |
+| `write_off` | CREDIT | `/manually_adjust_student_balance` | Balance adjustment |
+
+In Prod, weekly charges and payments through December 27, 2026 have the note "This entry was added before this field was enforced. It is unknown/not recorded".
+
 ### 4. Run Locally
 
 ```bash
