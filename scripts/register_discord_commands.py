@@ -146,7 +146,7 @@ COMMANDS = [
                 "choices": [
                     {"name": "Muaz", "value": "muaz"},
                     {"name": "Ahsan", "value": "ahsan"},
-                    {"name": "Business (DO NOT USE UNTIL WE HAVE BUSINESS BANK ACCOUNT)", "value": "business"},
+                    {"name": "Business (DO NOT USE YET. To adjust a balance, use /manually_adjust_student_balance)", "value": "business"},
                 ],
             },
             {
