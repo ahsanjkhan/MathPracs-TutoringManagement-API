@@ -116,7 +116,7 @@ The bot runs serverlessly via HTTP interactions — no EC2 or persistent connect
 | `/ping_bot` | Test if bot is connected |
 | `/get_tutor <tutor_name>` | View tutor details |
 | `/get_student <student_name>` | View student details |
-| `/update_tutor <tutor_name>` | Update tutor via modal. Set `discord_user_id` for every new tutor, in quotes, so the student portal's cancellation posts tag them. To get it, turn on **User Settings → Advanced → Developer Mode** in Discord, then right-click the tutor and click **Copy User ID** |
+| `/update_tutor <tutor_name>` | Update tutor via modal |
 | `/update_student <student_name>` | Update student via modal |
 | `/earnings_all_tutors` | View total earnings across all tutors for the current month |
 | `/hours_tutored_chart` | Bar chart of total hours tutored per month |
