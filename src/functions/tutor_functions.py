@@ -208,7 +208,7 @@ def update_tutor_metadata_name(tutor_id: str, updates: TutorMetadataV2UpdateName
 
 
 def update_tutor_metadata(tutor_id: str, updates: TutorMetadataV2Update) -> Optional[TutorMetadataV2]:
-    """Update tutor metadata fields in TutorsMetadataV2 (hourly_rate, email, phone, timezone)."""
+    """Update tutor metadata fields in TutorsMetadataV2 (hourly_rate, email, phone, timezone, discord_user_id)."""
     existing = get_tutor(tutor_id)
     if not existing:
         return None
@@ -222,6 +222,8 @@ def update_tutor_metadata(tutor_id: str, updates: TutorMetadataV2Update) -> Opti
         update_data["tutorPhone"] = updates.tutor_phone
     if updates.tutor_timezone is not None:
         update_data["tutorTimezone"] = updates.tutor_timezone
+    if updates.discord_user_id is not None:
+        update_data["discordUserId"] = updates.discord_user_id
 
     if not update_data:
         return get_tutor_metadata(tutor_id)

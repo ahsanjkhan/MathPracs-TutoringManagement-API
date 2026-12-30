@@ -734,6 +734,7 @@ Balance:      ${tutor.balance:.2f}
 Email:        {meta.tutor_email}
 Phone:        {meta.tutor_phone}
 Timezone:     {meta.tutor_timezone}
+DiscUserId:   {meta.discord_user_id}
 UpdAt Meta:   {meta.updated_at}
 
 ```"""
@@ -805,7 +806,7 @@ def handle_update_tutor(interaction: dict) -> dict:
     if not tutor:
         return {"type": 4, "data": {"content": f"Tutor '{tutor_name}' not found.", "flags": 64}}
 
-    # Prepopulate with metadata fields only (hourly_rate, email, phone, timezone)
+    # Prepopulate with metadata fields only (hourly_rate, email, phone, timezone, discord_user_id)
     tutor_meta = tutor_functions.get_tutor_metadata(tutor.tutor_id)
     if not tutor_meta:
         return {"type": 4, "data": {"content": f"InternalError: Tutor '{tutor_name}' meta not found.", "flags": 64}}
@@ -1351,6 +1352,7 @@ def handle_tutor_modal_submit(interaction: dict) -> dict:
             tutor_email=data.get("tutor_email"),
             tutor_phone=data.get("tutor_phone"),
             tutor_timezone=data.get("tutor_timezone"),
+            discord_user_id=data.get("discord_user_id"),
         )
 
         tutor_functions.update_tutor_metadata(tutor_id, meta_update)
