@@ -86,6 +86,7 @@ class TutorMetadataV2(BaseModel):
     tutor_timezone: str = "Asia/Karachi"
     tutor_email: Optional[str] = None
     tutor_phone: Optional[str] = None
+    discord_user_id: Optional[str] = None
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     def to_dynamodb(self) -> dict:
@@ -101,6 +102,8 @@ class TutorMetadataV2(BaseModel):
             data["tutorEmail"] = self.tutor_email
         if self.tutor_phone:
             data["tutorPhone"] = self.tutor_phone
+        if self.discord_user_id:
+            data["discordUserId"] = self.discord_user_id
         return data
 
     @classmethod
@@ -113,6 +116,7 @@ class TutorMetadataV2(BaseModel):
             tutor_timezone=item.get("tutorTimezone", "Asia/Karachi"),
             tutor_email=item.get("tutorEmail"),
             tutor_phone=item.get("tutorPhone"),
+            discord_user_id=item.get("discordUserId"),
             updated_at=datetime.fromisoformat(item["updatedAt"]),
         )
 
@@ -133,6 +137,7 @@ class TutorMetadataV2Update(BaseModel):
     tutor_email: Optional[str] = None
     tutor_phone: Optional[str] = None
     tutor_timezone: Optional[str] = None
+    discord_user_id: Optional[str] = Field(default=None, pattern=r"^\d+$")
 
 
 class TutorTransaction(BaseModel):
