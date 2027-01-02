@@ -64,6 +64,7 @@ async def discord_interactions(request: Request):
 
     # Verify signature
     if not verify_signature(body, signature, timestamp, public_key):
+        logger.warning("Invalid Discord request signature")
         emit_metric("DiscordCommands", "InvalidSignature")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
