@@ -50,6 +50,13 @@ class Settings(BaseSettings):
 SESSION_CUTOFF_DATE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 METRICS_NAMESPACE = "MathPracs/TutoringManagement"
+FAILURES_METRIC_NAME = "Failures"
+METRICS_WITH_OWN_ALARM = {
+    ("Sync", "Completed"),
+    ("Sync", "DocAttachFailed"),
+    ("DiscordCommands", "InvalidSignature"),
+    ("DropboxWebhook", "InvalidSignature"),
+}
 
 VALID_SESSION_NAME_SUFFIXES = ("", " Demo", " (no-show)", " (Proposed)")
 TUTOR_NO_SHOW_PAY_MULTIPLIER = 0.5

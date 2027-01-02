@@ -25,7 +25,7 @@ This API automatically syncs with Google Calendar to track tutoring sessions and
 - **AWS Lambda Ready** - Runs serverless via Mangum adapter
 - **EventBridge Polling** - Syncs every 3 minutes automatically
 - **Session Name Check** - The sync emits `Sync/InvalidSessionName` (alarmed) for any session whose title isn't exactly `<Student> Tutoring`, `<Student> Tutoring Demo`, `<Student> Tutoring (no-show)`, `<Student> Tutoring (Proposed)` or `<Student> Tutoring (Proposed #N)` (N a whole number from 1, no leading zero, for the time options Ahsan or Muaz offer a tutor); the session is still saved. The parent portal finds sessions by these exact titles
-- **Metrics & Alarms** - Failures emit CloudWatch metrics (`MathPracs/TutoringManagement`, one `Reason` per failure); alarms post to the `#backend-api` Discord channel via the alarm notifier Lambda
+- **Metrics & Alarms** - Failures are logged and emit CloudWatch metrics (`MathPracs/TutoringManagement`): one with the exact `Reason`, and one `Failures` count for the whole Lambda, which a single alarm watches. Metrics with their own alarm (`METRICS_WITH_OWN_ALARM` in `src/config.py`) don't count as `Failures`: completed syncs, invalid signatures and calendar doc attach failures. Alarms post to the `#backend-api` Discord channel via the alarm notifier Lambda
 
 ## Tech Stack
 
