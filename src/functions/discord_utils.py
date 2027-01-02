@@ -492,6 +492,8 @@ This is your private MathPracs tutor channel. Here you'll receive notifications 
 • 📁 Notifications when students upload homework files
 • 📅 Quick access to your upcoming sessions
 
+**No-shows:** If a student doesn't attend, or cancels late and we mark it as a no-show, you're paid 50% of your regular hourly rate for that session.
+
 Happy tutoring! 🎓"""
 
 
