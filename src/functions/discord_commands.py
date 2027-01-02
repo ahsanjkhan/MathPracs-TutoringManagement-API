@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from src.config import get_settings
+from src.config import TUTOR_NO_SHOW_PAY_MULTIPLIER, get_settings
 from src.functions.metrics import emit_metric
 from src.functions import (
     tutor_functions,
@@ -230,14 +230,17 @@ def handle_earnings(interaction: dict, application_id: str) -> None:
 
     session_count = len(completed_sessions)
     total_hours = sum((s.end - s.start).total_seconds() / 3600 for s in completed_sessions)
-    total_earnings = total_hours * hourly_rate
+    no_show_hours = sum((s.end - s.start).total_seconds() / 3600 for s in completed_sessions if _is_no_show(s))
+    no_show_rate = _tutor_no_show_rate(hourly_rate)
+    total_earnings = (total_hours - no_show_hours) * hourly_rate + no_show_hours * no_show_rate
+    no_show_line = f"\n**No-Show Hours:** {no_show_hours:.1f} (paid at ${no_show_rate:.2f}/hour)" if no_show_hours else ""
     month_name = now_central.strftime("%B %Y")
 
     content = f"""**Earnings Report for {tutor_name}**
 
 **Month:** {month_name}
 **Completed Sessions:** {session_count}
-**Hours Tutored:** {total_hours:.1f}
+**Hours Tutored:** {total_hours - no_show_hours:.1f}{no_show_line}
 **Total Earnings:** ${total_earnings:.2f}
 
 _Based on sessions from {month_start.strftime('%b %d')} to {month_end.strftime('%b %d')} (Central Time)_"""
@@ -323,11 +326,15 @@ def handle_total_earnings(interaction: dict, application_id: str) -> None:
         tutor_meta = meta_map.get(tutor_id)
         hourly_rate = (tutor_meta.hourly_rate if tutor_meta else 0) or 0
         total_hours = sum((s.end - s.start).total_seconds() / 3600 for s in completed)
-        earnings = total_hours * hourly_rate
+        no_show_hours = sum((s.end - s.start).total_seconds() / 3600 for s in completed if _is_no_show(s))
+        no_show_rate = _tutor_no_show_rate(hourly_rate)
+        session_hours = total_hours - no_show_hours
+        earnings = session_hours * hourly_rate + no_show_hours * no_show_rate
         grand_total += earnings
 
         tutor_name = tutor.display_name.split()[0] if tutor.display_name else "Tutor"
-        line = f"• **{tutor_name}** — {total_hours:.1f}h × ${hourly_rate:.2f} = **${earnings:.2f}**"
+        no_show_part = f" + {no_show_hours:.1f}h no-show × ${no_show_rate:.2f}" if no_show_hours else ""
+        line = f"• **{tutor_name}** — {session_hours:.1f}h × ${hourly_rate:.2f}{no_show_part} = **${earnings:.2f}**"
         if demo_count:
             line += f"\n  **Demo:** {demo_count} session{'s' if demo_count != 1 else ''}"
         if no_show_count:
@@ -443,12 +450,16 @@ def _is_no_show(s) -> bool:
     return bool(re.search(r"\(no-show\)", s.summary, re.IGNORECASE))
 
 
+def _tutor_no_show_rate(hourly_rate: float) -> float:
+    return round(hourly_rate * TUTOR_NO_SHOW_PAY_MULTIPLIER, 2)
+
+
 def _compute_monthly_student_profits(month_start: datetime, month_end: datetime, central_tz) -> list[dict]:
     """
     Returns a list of per-student profit dicts for the given month.
     Revenue/cost per session type:
       - Regular:  revenue = hours × weekly_tier_rate,       cost = hours × tutor_rate
-      - No-show:  revenue = hours × weekly_tier_rate × 0.5, cost = hours × tutor_rate
+      - No-show:  revenue = hours × weekly_tier_rate × 0.5, cost = hours × tutor_rate × 0.5
       - Demo:     revenue = $0,                             cost = hours × tutor_rate
     Split (Felix/Jay/Ana/Gabe vs 50/50) is applied in _handle_profit, not here.
     """
@@ -507,7 +518,7 @@ def _compute_monthly_student_profits(month_start: datetime, month_end: datetime,
             elif _is_no_show(s):
                 ns_rate = float(meta.no_show_custom_rate) if meta and meta.no_show_custom_rate is not None else rate * 0.5
                 ns_rev  += hours * ns_rate
-                ns_cost += hours * tutor_rate
+                ns_cost += hours * _tutor_no_show_rate(tutor_rate)
                 ns_count += 1
             else:
                 reg_rev  += hours * rate
@@ -534,7 +545,7 @@ def _handle_profit(recipient: str, interaction: dict, application_id: str) -> No
 
     Revenue/cost per session type:
       - Regular:  revenue = hours × weekly_tier_rate,       cost = hours × tutor_rate
-      - No-show:  revenue = hours × weekly_tier_rate × 0.5, cost = hours × tutor_rate
+      - No-show:  revenue = hours × weekly_tier_rate × 0.5, cost = hours × tutor_rate × 0.5
       - Demo:     revenue = $0,                             cost = hours × tutor_rate
     """
     token = interaction.get("token")
